@@ -16,27 +16,58 @@
         <nav class="store-nav">
             <a href="{{ route('store.home') }}">Beranda</a>
             <a href="{{ route('store.products') }}">Produk</a>
+
+            @auth
+                {{-- Dropdown Akun --}}
+                <div class="account-dropdown">
+                    <button type="button" class="account-dropdown-btn">
+                        <span>
+                            @if (auth()->user()->role === 'admin')
+                                Dashboard Admin
+                            @else
+                                Akun Saya
+                            @endif
+                        </span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 9 6 6 6-6"/>
+                        </svg>
+                    </button>
+                    <div class="account-dropdown-menu">
+                        @if (auth()->user()->role === 'admin')
+                            <a href="{{ route('admin.dashboard') }}">Dashboard Admin</a>
+                        @else
+                            <a href="{{ route('buyer.dashboard') }}">Akun Saya</a>
+                        @endif
+                        <div class="dropdown-divider"></div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-logout">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                Keluar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @else
+                <a class="button button-small" href="{{ route('login') }}">Masuk</a>
+            @endauth
+
+            {{-- Keranjang paling kanan --}}
             <a class="cart-link" href="{{ route('cart.index') }}" id="openCartDrawerBtn" aria-label="Keranjang belanja, {{ $cartDrawerCount ?? $cartItemCount }} produk" title="Keranjang belanja">
-                <svg class="cart-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M3 3h2l2.4 12.1a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="10" cy="20" r="1" fill="currentColor"/>
-                    <circle cx="18" cy="20" r="1" fill="currentColor"/>
+                <svg class="cart-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 3h2l2.4 12.1a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/>
+                    <circle cx="10" cy="20" r="1"/>
+                    <circle cx="18" cy="20" r="1"/>
                 </svg>
                 <span class="cart-label">Keranjang</span>
                 @if (($cartDrawerCount ?? $cartItemCount) > 0)
                     <span class="cart-count">{{ ($cartDrawerCount ?? $cartItemCount) > 99 ? '99+' : ($cartDrawerCount ?? $cartItemCount) }}</span>
                 @endif
             </a>
-            @auth
-                @if (auth()->user()->role === 'admin')
-                    <a href="{{ route('admin.dashboard') }}">Dashboard Admin</a>
-                @else
-                    <a href="{{ route('buyer.dashboard') }}">Akun Saya</a>
-                @endif
-                <form method="post" action="{{ route('logout') }}">@csrf<button class="link-button" type="submit">Keluar</button></form>
-            @else
-                <a class="button button-small" href="{{ route('login') }}">Masuk</a>
-            @endauth
         </nav>
     </header>
     <main class="container">
