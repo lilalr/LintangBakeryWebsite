@@ -19,7 +19,7 @@ Route::get('/produk', [StorefrontController::class, 'catalog'])->name('store.pro
 Route::get('/produk/{product}', [StorefrontController::class, 'show'])->name('store.product');
 
 Route::get('/masuk', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/masuk', [AuthController::class, 'login'])->name('login.store');
+Route::post('/masuk', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
 Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/daftar', [AuthController::class, 'register'])->name('register.store');
 Route::post('/keluar', [AuthController::class, 'logout'])->name('logout');

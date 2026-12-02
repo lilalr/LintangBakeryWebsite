@@ -409,7 +409,7 @@
             </div>
         </div>
 
-        <button class="button button-full" type="submit" style="margin-top: 10px;">Buat pesanan</button>
+        <button class="button button-full" type="submit" id="checkoutSubmitBtn" style="margin-top: 10px;">Buat pesanan</button>
     </form>
 
     {{-- ASIDE: RINGKASAN PESANAN --}}
@@ -534,8 +534,9 @@
             if (img) img.style.opacity = '0.3';
 
             try {
-                // Panggil endpoint kasir yang berjalan di port 3000
-                const response = await fetch('http://localhost:3000/api/generate_qris', {
+                // Panggil endpoint QRIS dari konfigurasi layanan (default: http://localhost:3000)
+                const qrisServerUrl = @json(config('services.qris.server_url'));
+                const response = await fetch(`${qrisServerUrl}/api/generate_qris`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -716,6 +717,18 @@
             citySelect.addEventListener('change', updateShippingAndTotals);
         }
         updateShippingAndTotals();
+
+        const checkoutForm = document.querySelector('form[action="{{ route('checkout.store') }}"]');
+        const submitBtn = document.getElementById('checkoutSubmitBtn');
+        if (checkoutForm && submitBtn) {
+            checkoutForm.addEventListener('submit', function () {
+                if (submitBtn.disabled) {
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Memproses pesanan...';
+            });
+        }
     });
 </script>
 @endsection

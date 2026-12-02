@@ -39,8 +39,17 @@ class OrderController extends Controller
             $query->where('status', $selectedStatus);
         }
 
-        $startDate = $request->query('start_date');
-        $endDate = $request->query('end_date');
+        $dateFilters = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ], [
+            'start_date.date' => 'Format tanggal awal tidak valid.',
+            'end_date.date' => 'Format tanggal akhir tidak valid.',
+            'end_date.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal awal.',
+        ]);
+
+        $startDate = $dateFilters['start_date'] ?? null;
+        $endDate = $dateFilters['end_date'] ?? null;
 
         if (! empty($startDate)) {
             $query->whereDate('created_at', '>=', $startDate);

@@ -118,13 +118,13 @@ class StockController extends Controller
                 $qty = ($movement->type === 'Masuk' ? '+' : '-').$movement->quantity;
                 echo '<tr>';
                 echo '<td>'.htmlspecialchars($movement->date->format('d/m/Y')).'</td>';
-                echo '<td>'.htmlspecialchars($product->name).'</td>';
-                echo '<td>'.htmlspecialchars($movement->type).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $product->name)).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $movement->type)).'</td>';
                 echo '<td>'.htmlspecialchars($qty).'</td>';
-                echo '<td>'.htmlspecialchars($movement->reason).'</td>';
-                echo '<td>'.htmlspecialchars((string) $movement->note).'</td>';
-                echo '<td>'.htmlspecialchars((string) $movement->reference).'</td>';
-                echo '<td>'.htmlspecialchars($movement->admin_name).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $movement->reason)).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $movement->note)).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $movement->reference)).'</td>';
+                echo '<td>'.htmlspecialchars($this->csvSafe((string) $movement->admin_name)).'</td>';
                 echo '<td>'.htmlspecialchars((string) $movement->balance).'</td>';
                 echo "</tr>\n";
             }

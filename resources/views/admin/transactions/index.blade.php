@@ -519,7 +519,8 @@ document.addEventListener('DOMContentLoaded', function() {
         modal.classList.add('active');
 
         try {
-            const response = await fetch('http://localhost:3000/api/generate-qris', {
+            const qrisServerUrl = @json(config('services.qris.server_url'));
+            const response = await fetch(`${qrisServerUrl}/api/generate-qris`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ totalHarga: totalHarga })
@@ -578,7 +579,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
         qrisPollingInterval = setInterval(async () => {
             try {
-                const res = await fetch(`http://localhost:3000/api/check-status/${orderId}`);
+                const qrisServerUrl = @json(config('services.qris.server_url'));
+                const res = await fetch(`${qrisServerUrl}/api/check-status/${orderId}`);
                 if (!res.ok) return;
                 const json = await res.json();
                 if (json.transaction_status === 'settlement' || json.transaction_status === 'capture') {

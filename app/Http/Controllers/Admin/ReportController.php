@@ -57,7 +57,7 @@ class ReportController extends Controller
                 default => 'Semua Metode',
             }], ',', '"', '\\');
             if (! empty($report['searchBuyer'])) {
-                fputcsv($output, ['Filter Nama Pelanggan', $report['searchBuyer']], ',', '"', '\\');
+                fputcsv($output, ['Filter Nama Pelanggan', $this->csvSafe((string) $report['searchBuyer'])], ',', '"', '\\');
             }
             fputcsv($output, ['Total Transaksi', (string) count($report['transactionDetails'])], ',', '"', '\\');
             fputcsv($output, ['Total Penjualan (Kotor)', number_format($report['totalRevenue'], 2, '.', '')], ',', '"', '\\');
@@ -90,20 +90,26 @@ class ReportController extends Controller
                 fputcsv($output, [
                     $idx + 1,
                     $row['date_formatted'],
-                    $row['code'],
-                    $row['source'],
-                    $row['buyer'],
-                    $row['phone'] ?? '-',
-                    $itemListStr,
+                    $this->csvSafe((string) $row['code']),
+                    $this->csvSafe((string) $row['source']),
+                    $this->csvSafe((string) $row['buyer']),
+                    $this->csvSafe((string) ($row['phone'] ?? '-')),
+                    $this->csvSafe($itemListStr),
                     $totalQty,
-                    $row['payment_method'],
-                    $row['status'],
+                    $this->csvSafe((string) $row['payment_method']),
+                    $this->csvSafe((string) $row['status']),
                     number_format($row['total_revenue'], 2, '.', ''),
                 ], ',', '"', '\\');
             }
 
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Mencegah sel CSV/Excel diperlakukan sebagai rumus berbahaya (Formula Injection). */
+    private function csvSafe(string $value): string
+    {
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 
     /**

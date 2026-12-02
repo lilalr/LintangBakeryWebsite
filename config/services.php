@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'qris' => [
+        'server_url' => rtrim((string) env('QRIS_SERVER_URL', 'http://localhost:3000'), '/'),
+    ],
+
 ];
