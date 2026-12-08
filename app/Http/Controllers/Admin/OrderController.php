@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockMutation;
+use App\Services\WhatsAppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,7 +118,7 @@ class OrderController extends Controller
         return view('admin.orders.invoice', compact('order'));
     }
 
-    public function update(Request $request, Order $order): RedirectResponse
+    public function update(Request $request, Order $order, WhatsAppService $whatsApp): RedirectResponse
     {
         $validated = $request->validate([
             'status' => ['required', 'in:'.implode(',', self::STATUSES)],
@@ -126,6 +127,8 @@ class OrderController extends Controller
             'shipping_notes' => ['nullable', 'string', 'max:500'],
             'settlement_status' => ['nullable', 'string', 'in:Menunggu Verifikasi Admin,Lunas / Disetujui,Ditolak'],
         ]);
+
+        $previousStatus = $order->status;
 
         DB::transaction(function () use ($order, $validated): void {
             $shippedStatuses = ['Sedang Dikirim', 'Sudah Sampai', 'Selesai/Lunas'];
@@ -173,6 +176,12 @@ class OrderController extends Controller
             $order->status = $validated['status'];
             $order->save();
         });
+
+        $order->refresh();
+
+        if ($previousStatus !== $order->status) {
+            $whatsApp->sendOrderStatus($order, $order->status);
+        }
 
         return back()->with('success', 'Data & status pesanan '.$order->code.' berhasil diperbarui.');
     }
