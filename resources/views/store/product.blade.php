@@ -11,6 +11,8 @@
     <span>{{ $product->name }}</span>
 </div>
 
+
+
 <section class="product-detail">
     {{-- Kolom Kiri: Galeri Foto & Poin Kualitas --}}
     <div class="detail-gallery">
