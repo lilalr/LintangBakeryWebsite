@@ -7,7 +7,131 @@
     /* ==============================
        LINTANG BAKERY HOMEPAGE
     ============================== */
+    /* 1. Rapikan Header & Dropdown Akun */
+    .store-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .store-nav {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+    }
+    .store-nav a,
+    .store-nav .cart-link {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .account-dropdown {
+        position: relative;
+        display: inline-block;
+    }
+    .account-dropdown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid #d7ccc8;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #3e2723;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .account-dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 175px;
+        background: #ffffff;
+        border: 1px solid #ebd9c7;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(62, 39, 35, 0.12);
+        padding: 6px;
+        z-index: 999;
+    }
+    .account-dropdown.is-open .account-dropdown-menu,
+    .account-dropdown:focus-within .account-dropdown-menu {
+        display: block;
+    }
+    .account-dropdown-menu a,
+    .account-dropdown-menu .dropdown-logout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 12px;
+        border: none;
+        background: transparent;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #3e2723;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+    .account-dropdown-menu a:hover,
+    .account-dropdown-menu .dropdown-logout:hover {
+        background: #fdf6ef;
+        color: #70452d;
+    }
+    .dropdown-divider {
+        height: 1px;
+        background: #efe2d5;
+        margin: 4px 0;
+    }
 
+    /* 2. Cegah Tombol + / - Menumpuk Vertikal di Kartu Produk */
+    .product-grid .product-card-foot,
+    .product-grid .lb-product-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: nowrap;
+    }
+    .product-grid .product-card-foot form,
+    .product-grid .lb-product-footer form,
+    .product-grid [class*="qty"],
+    .product-grid [class*="stepper"] {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px;
+        width: auto;
+    }
+    .product-grid [class*="qty"] button,
+    .product-grid [class*="stepper"] button,
+    .product-grid .btn-qty,
+    .product-grid .qty-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        padding: 0 !important;
+        flex-shrink: 0;
+    }
+    .product-grid [class*="qty"] input,
+    .product-grid [class*="stepper"] input,
+    .product-grid .qty-input {
+        width: 44px;
+        min-width: 44px;
+        text-align: center;
+        padding: 4px 6px;
+    }
+        
     .lb-home {
         --lb-brown: #70452d;
         --lb-dark: #39251b;
@@ -138,7 +262,7 @@
         background: white;
         padding: 14px 19px;
         border-radius: 12px;
-        box-shadow: 0 8px 25px rgba(0,0,0,.1);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, .1);
     }
 
     .lb-image-label strong {
@@ -418,7 +542,7 @@
     <section class="lb-hero">
         <div class="lb-hero-copy">
             <span class="lb-eyebrow">
-                Camilan & Kue Kering Grosir · Sejak 1998
+                Camilan &amp; Kue Kering Grosir · Sejak 1998
             </span>
 
             <h1>
@@ -459,7 +583,6 @@
         </div>
     </section>
 
-
     {{-- PRODUCT SECTION --}}
     <section class="lb-section-heading" id="produk">
         <div>
@@ -482,10 +605,8 @@
         @endforelse
     </div>
 
-
     {{-- ADVANTAGES SECTION --}}
     <section class="lb-features">
-
         <div class="lb-feature-card">
             <div class="lb-feature-number">01</div>
             <h3>Kualitas Terjamin</h3>
@@ -512,16 +633,13 @@
                 khusus area Pulau Jawa, aman sampai ke lokasi Anda.
             </p>
         </div>
-
     </section>
-
 
     {{-- STORE LOCATION SECTION --}}
     <section class="lb-location">
-
         <div class="lb-location-header">
             <div>
-                <span class="lb-eyebrow">Lokasi Toko & Pabrik Produksi</span>
+                <span class="lb-eyebrow">Lokasi Toko &amp; Pabrik Produksi</span>
 
                 <h2>Kunjungi Lintang Bakery</h2>
 
@@ -573,11 +691,9 @@
                 <span>© OpenStreetMap contributors</span>
             </div>
         </div>
-
     </section>
 
 </div>
-
 
 {{-- LEAFLET MAP --}}
 <link
@@ -597,7 +713,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    // Menghapus iframe fallback ketika Leaflet tersedia.
     mapContainer.innerHTML = '';
 
     const map = L.map('storeLocationMap', {
@@ -659,7 +774,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 Lintang Bakery
             </strong>
             <br>
-            Pabrik & Toko Aneka Kue Lintang
+            Pabrik &amp; Toko Aneka Kue Lintang
             <br>
             <span style="color:#777; font-size:11px;">
                 Jl. Jend. Sudirman No.38, Ciamis

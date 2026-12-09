@@ -57,20 +57,45 @@
             <form
                 method="POST"
                 action="{{ route('cart.store', $product) }}"
+                class="lb-cart-form"
                 onclick="event.stopPropagation();"
             >
                 @csrf
-                <input
-                    type="hidden"
-                    name="quantity"
-                    value="50"
-                >
+
+                <div class="lb-qty-stepper" aria-label="Atur jumlah bal">
+                    <button
+                        type="button"
+                        class="lb-qty-btn"
+                        aria-label="Kurangi jumlah bal"
+                        title="Kurangi jumlah bal"
+                        onclick="lbStepQty(this, -1)"
+                    >−</button>
+
+                    <input
+                        type="number"
+                        name="quantity"
+                        value="50"
+                        min="50"
+                        step="1"
+                        class="lb-qty-input"
+                        aria-label="Jumlah bal"
+                        onchange="lbNormalizeQty(this)"
+                    >
+
+                    <button
+                        type="button"
+                        class="lb-qty-btn"
+                        aria-label="Tambah jumlah bal"
+                        title="Tambah jumlah bal"
+                        onclick="lbStepQty(this, 1)"
+                    >+</button>
+                </div>
 
                 <button
                     class="icon-button lb-add-cart"
                     type="submit"
-                    aria-label="Tambah 50 bal ke keranjang"
-                    title="Tambah 50 bal ke keranjang"
+                    aria-label="Tambah ke keranjang"
+                    title="Tambah ke keranjang"
                 >
                     <svg
                         width="19"
@@ -96,9 +121,57 @@
     </div>
 </article>
 
+<script>
+    if (typeof window.lbNormalizeQty !== 'function') {
+        window.lbNormalizeQty = function (input) {
+            if (!input) return;
+            const minVal = parseInt(input.getAttribute('min') || '100', 10);
+            const parsed = parseInt(input.value, 10);
+            input.value = Number.isNaN(parsed) ? minVal : Math.max(minVal, parsed);
+        };
+    }
+
+    if (typeof window.lbStepQty !== 'function') {
+        window.lbStepQty = function (btn, delta) {
+            const form = btn.closest('form');
+            if (!form) return;
+            const input = form.querySelector('input[name="quantity"]');
+            if (!input) return;
+
+            const minVal = parseInt(input.getAttribute('min') || '100', 10);
+            const current = parseInt(input.value || minVal, 10);
+            const baseVal = Number.isNaN(current) ? minVal : current;
+            input.value = Math.max(minVal, baseVal + delta);
+        };
+    }
+
+    if (!window.__lbCloseCartBtnGuard) {
+        window.__lbCloseCartBtnGuard = true;
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('#closeCartDrawerBtn, [data-close-cart]');
+            if (!btn) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (typeof window.closeCartDrawer === 'function') {
+                window.closeCartDrawer();
+            }
+
+            const drawer = document.getElementById('cartDrawer');
+            const overlay = document.getElementById('cartDrawerOverlay');
+            drawer?.classList.remove('active');
+            overlay?.classList.remove('active');
+            drawer?.setAttribute('aria-hidden', 'true');
+            overlay?.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        }, true);
+    }
+</script>
+
 <style>
     /* PRODUCT CARD LINTANG BAKERY */
-
     .lb-product-card {
         background: #fff !important;
         border: 1px solid #eadfd4 !important;
@@ -216,7 +289,7 @@
     .lb-price {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 3px;
     }
 
     .lb-price-label {
@@ -226,7 +299,7 @@
 
     .lb-price strong {
         color: #70452d;
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 800;
         white-space: nowrap;
     }
@@ -237,23 +310,85 @@
         font-weight: 500;
     }
 
-    .lb-add-cart {
-        display: flex;
+    .lb-cart-form {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px;
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    .lb-qty-stepper {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        border: 1px solid #e2d1c1;
+        border-radius: 9px;
+        background: #fdfaf6;
+        overflow: hidden;
+        height: 36px;
+    }
+
+    .lb-qty-btn {
+        display: inline-flex !important;
         align-items: center;
         justify-content: center;
-        width: 39px;
-        height: 39px;
+        width: 26px;
+        height: 100%;
+        padding: 0 !important;
+        border: none;
+        background: transparent;
+        color: #70452d;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .15s ease;
+    }
+
+    .lb-qty-btn:hover {
+        background: #f3e6d8;
+    }
+
+    .lb-qty-input {
+        width: 38px;
+        height: 100%;
+        padding: 0 2px;
+        border: none;
+        border-left: 1px solid #eadfd4;
+        border-right: 1px solid #eadfd4;
+        background: #fff;
+        color: #39251b;
+        font-size: 12px;
+        font-weight: 700;
+        text-align: center;
+        -moz-appearance: textfield;
+    }
+
+    .lb-qty-input::-webkit-outer-spin-button,
+    .lb-qty-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .lb-add-cart {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
         flex-shrink: 0;
         border: none !important;
-        border-radius: 10px !important;
+        border-radius: 9px !important;
         background: #70452d !important;
         color: #fff !important;
-        transition: background .25s ease, transform .2s ease;
+        cursor: pointer;
+        transition: background .2s ease, transform .2s ease;
     }
 
     .lb-add-cart:hover {
         background: #39251b !important;
-        transform: scale(1.06);
+        transform: scale(1.05);
     }
 
     @media (max-width: 600px) {
@@ -275,6 +410,24 @@
 
         .lb-price strong {
             font-size: 14px;
+        }
+
+        .lb-qty-stepper {
+            height: 32px;
+        }
+
+        .lb-qty-btn {
+            width: 22px;
+        }
+
+        .lb-qty-input {
+            width: 32px;
+            font-size: 11px;
+        }
+
+        .lb-add-cart {
+            width: 32px;
+            height: 32px;
         }
     }
 </style>

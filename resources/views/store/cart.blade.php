@@ -30,6 +30,133 @@
     @endif
 </section>
 
+<style>
+    /* 1. Rapikan Header & Dropdown Akun */
+    .store-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .store-nav {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+    }
+    .store-nav a,
+    .store-nav .cart-link {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .account-dropdown {
+        position: relative;
+        display: inline-block;
+    }
+    .account-dropdown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid #d7ccc8;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #3e2723;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .account-dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 175px;
+        background: #ffffff;
+        border: 1px solid #ebd9c7;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(62, 39, 35, 0.12);
+        padding: 6px;
+        z-index: 999;
+    }
+    .account-dropdown.is-open .account-dropdown-menu,
+    .account-dropdown:focus-within .account-dropdown-menu {
+        display: block;
+    }
+    .account-dropdown-menu a,
+    .account-dropdown-menu .dropdown-logout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 12px;
+        border: none;
+        background: transparent;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #3e2723;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+    .account-dropdown-menu a:hover,
+    .account-dropdown-menu .dropdown-logout:hover {
+        background: #fdf6ef;
+        color: #70452d;
+    }
+    .dropdown-divider {
+        height: 1px;
+        background: #efe2d5;
+        margin: 4px 0;
+    }
+
+    /* 2. Cegah Tombol + / - Menumpuk Vertikal di Kartu Produk */
+    .product-grid .product-card-foot,
+    .product-grid .lb-product-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: nowrap;
+    }
+    .product-grid .product-card-foot form,
+    .product-grid .lb-product-footer form,
+    .product-grid [class*="qty"],
+    .product-grid [class*="stepper"] {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px;
+        width: auto;
+    }
+    .product-grid [class*="qty"] button,
+    .product-grid [class*="stepper"] button,
+    .product-grid .btn-qty,
+    .product-grid .qty-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        padding: 0 !important;
+        flex-shrink: 0;
+    }
+    .product-grid [class*="qty"] input,
+    .product-grid [class*="stepper"] input,
+    .product-grid .qty-input {
+        width: 44px;
+        min-width: 44px;
+        text-align: center;
+        padding: 4px 6px;
+    }
+</style>
+
 @if (count($cart))
     {{-- Notifikasi Aturan Reseller: Min 100 bal total & Min 50 bal per produk saat mix --}}
     @if ($hasUnderMinItems)

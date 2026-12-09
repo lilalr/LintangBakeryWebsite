@@ -39,4 +39,9 @@ return [
         'server_url' => rtrim((string) env('QRIS_SERVER_URL', 'http://localhost:3000'), '/'),
     ],
 
+    'whatsapp' => [
+        'endpoint' => env('WHATSAPP_API_ENDPOINT'),
+        'token' => env('WHATSAPP_API_TOKEN'),
+    ],
+
 ];
