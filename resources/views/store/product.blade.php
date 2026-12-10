@@ -3,6 +3,25 @@
 @section('title', $product->name.' · Detail Produk Lintang Bakery')
 
 @section('content')
+@php
+    $fallbackDetailImg = '/images/products/kueTambang.jpg';
+    $rawDetailImg = trim((string) ($product->image ?? ''));
+
+    if ($rawDetailImg === '') {
+        $detailImageSrc = $fallbackDetailImg;
+    } elseif (\Illuminate\Support\Str::startsWith($rawDetailImg, ['http://', 'https://'])) {
+        $detailImageSrc = $rawDetailImg;
+    } elseif (\Illuminate\Support\Str::startsWith($rawDetailImg, ['storage/', '/storage/'])) {
+        $detailImageSrc = asset(ltrim($rawDetailImg, '/'));
+    } elseif (\Illuminate\Support\Str::startsWith($rawDetailImg, 'products/')) {
+        $detailImageSrc = asset('storage/' . $rawDetailImg);
+    } else {
+        $detailImageSrc = file_exists(public_path('storage/' . $rawDetailImg))
+            ? asset('storage/' . $rawDetailImg)
+            : asset(ltrim($rawDetailImg, '/'));
+    }
+@endphp
+
 <div class="breadcrumbs">
     <a href="{{ route('store.home') }}">Beranda</a>
     <span>/</span>
@@ -17,7 +36,7 @@
     {{-- Kolom Kiri: Galeri Foto & Poin Kualitas --}}
     <div class="detail-gallery">
         <div class="detail-image-box">
-            <img src="{{ $product->image ?: '/images/products/kueTambang.jpg' }}" alt="{{ $product->name }}">
+            <img src="{{ $detailImageSrc }}" alt="{{ $product->name }}">
         </div>
 
         <div class="detail-feature-chips">

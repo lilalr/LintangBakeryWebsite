@@ -442,7 +442,7 @@
                         <span class="qris-logo">QRIS</span>
                         <span class="qris-tag-national">STANDAR NASIONAL</span>
                     </div>
-                    <span class="qris-nmid">NMID: ID1020261014001</span>
+                    <span class="qris-nmid">NMID: ID1024356194455</span>
                 </div>
 
                 <div class="qris-merchant-title">LINTANG BAKERY</div>

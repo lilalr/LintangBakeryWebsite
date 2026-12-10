@@ -4,6 +4,29 @@
 @section('section', 'Produk')
 
 @section('content')
+@php
+    $fallbackImage = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80';
+
+    $resolveProductImage = function (?string $image) use ($fallbackImage): string {
+        if (! $image) {
+            return $fallbackImage;
+        }
+        if (\Illuminate\Support\Str::startsWith($image, ['http://', 'https://'])) {
+            return $image;
+        }
+        if (\Illuminate\Support\Str::startsWith($image, ['storage/', '/storage/'])) {
+            return asset(ltrim($image, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($image, 'products/')) {
+            return asset('storage/' . $image);
+        }
+
+        return file_exists(public_path('storage/' . $image))
+            ? asset('storage/' . $image)
+            : asset(ltrim($image, '/'));
+    };
+@endphp
+
 <div class="content-heading">
     <div>
         <span class="eyebrow">KATALOG TOKO</span>
@@ -31,7 +54,7 @@
                 <tr>
                     <td>
                         <div class="table-product">
-                            <img src="{{ $product->image ?: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80' }}" alt="{{ $product->name }}">
+                            <img src="{{ $resolveProductImage($product->image) }}" alt="{{ $product->name }}">
                             <div>
                                 <strong>{{ $product->name }}</strong>
                                 <small>{{ \Illuminate\Support\Str::limit($product->description, 70) }}</small>

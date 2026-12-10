@@ -4,6 +4,26 @@
 @section('section', 'Pesanan')
 
 @section('content')
+
+@if (session('wa_url'))
+    <div style="margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <span style="color: #065f46; font-size: 13px;">
+            Pesan notifikasi WhatsApp untuk pembeli sudah siap dikirim.
+        </span>
+        <a
+            href="{{ session('wa_url') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            style="padding: 8px 14px; border-radius: 8px; background: #16a34a; color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap;"
+        >
+            Kirim ke WhatsApp
+        </a>
+    </div>
+
+    <script>
+        window.open(@json(session('wa_url')), '_blank', 'noopener,noreferrer');
+    </script>
+@endif
 <div class="content-heading">
     <div>
         <span class="eyebrow">PESANAN ONLINE</span>

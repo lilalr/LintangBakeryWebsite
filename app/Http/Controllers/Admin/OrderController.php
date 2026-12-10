@@ -180,9 +180,13 @@ class OrderController extends Controller
         $order->refresh();
 
         if ($previousStatus !== $order->status) {
-            $whatsApp->sendOrderStatus($order, $order->status);
-        }
+           $order->refresh();
 
-        return back()->with('success', 'Data & status pesanan '.$order->code.' berhasil diperbarui.');
+        if ($previousStatus !== $order->status) {
+            $whatsApp->sendOrderStatus($order, $order->status);
+            }
+
+            return back()->with('success', 'Data & status pesanan '.$order->code.' berhasil diperbarui.');
+        }
     }
 }

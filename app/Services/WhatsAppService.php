@@ -105,8 +105,8 @@ class WhatsAppService
 
             if ($response->failed()) {
                 Log::warning('Response gagal dari service WA: ' . $response->body(), [
-                    'order_id' => $order->id ?? null,
-                    'status'   => $status,
+                    'order_id'  => $order->id ?? null,
+                    'status'    => $status,
                     'http_code' => $response->status(),
                 ]);
             }

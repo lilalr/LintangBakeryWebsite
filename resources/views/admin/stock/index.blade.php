@@ -4,6 +4,31 @@
 @section('section', 'Stok')
 
 @section('content')
+@php
+    $fallbackStockImg = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80';
+
+    $resolveStockImage = function (?string $image) use ($fallbackStockImg): string {
+        $img = trim((string) $image);
+
+        if ($img === '') {
+            return $fallbackStockImg;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['http://', 'https://'])) {
+            return $img;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['storage/', '/storage/'])) {
+            return asset(ltrim($img, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($img, 'products/')) {
+            return asset('storage/' . $img);
+        }
+
+        return file_exists(public_path('storage/' . $img))
+            ? asset('storage/' . $img)
+            : asset(ltrim($img, '/'));
+    };
+@endphp
+
 <div class="content-heading"><div><span class="eyebrow">PERSEDIAAN OFFLINE</span><h1>Stok produk</h1><p>Stok barang jadi untuk penjualan toko. Pesanan online dibuat sesuai pesanan (made by order), sehingga tidak memengaruhi stok.</p></div></div>
 @include('admin.stock._nav', ['active' => 'ringkasan'])
 @if ($low->isNotEmpty())
@@ -20,7 +45,7 @@
         $batch = $product->batches->first();
     @endphp
     <tr>
-        <td><div class="table-product"><img src="{{ $product->image }}" alt=""><strong>{{ $product->name }}</strong></div></td>
+        <td><div class="table-product"><img src="{{ $resolveStockImage($product->image) }}" alt="{{ $product->name }}"><strong>{{ $product->name }}</strong></div></td>
         <td><strong>{{ $product->stock }} bal</strong></td>
         <td>{{ $product->min_stock }} bal</td>
         <td><span class="status-pill {{ $statusClass }}">{{ $status }}</span></td>

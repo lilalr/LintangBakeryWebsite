@@ -1,3 +1,22 @@
+@php
+    $fallbackCardImg = '/images/products/kueTambang.jpg';
+    $rawCardImg = trim((string) ($product->image ?? ''));
+
+    if ($rawCardImg === '') {
+        $cardImageSrc = $fallbackCardImg;
+    } elseif (\Illuminate\Support\Str::startsWith($rawCardImg, ['http://', 'https://'])) {
+        $cardImageSrc = $rawCardImg;
+    } elseif (\Illuminate\Support\Str::startsWith($rawCardImg, ['storage/', '/storage/'])) {
+        $cardImageSrc = asset(ltrim($rawCardImg, '/'));
+    } elseif (\Illuminate\Support\Str::startsWith($rawCardImg, 'products/')) {
+        $cardImageSrc = asset('storage/' . $rawCardImg);
+    } else {
+        $cardImageSrc = file_exists(public_path('storage/' . $rawCardImg))
+            ? asset('storage/' . $rawCardImg)
+            : asset(ltrim($rawCardImg, '/'));
+    }
+@endphp
+
 <article
     class="product-card lb-product-card"
     onclick="if (!event.target.closest('form') && !event.target.closest('button') && !event.target.closest('a')) window.location='{{ route('store.product', $product) }}';"
@@ -9,7 +28,7 @@
         class="product-image lb-product-image"
     >
         <img
-            src="{{ $product->image ?: '/images/products/kueTambang.jpg' }}"
+            src="{{ $cardImageSrc }}"
             alt="{{ $product->name }}"
             loading="lazy"
         >

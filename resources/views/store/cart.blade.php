@@ -17,6 +17,32 @@
 
     $remainingTotalBal = max(0, $minTotalRequired - $totalBal);
     $progressPct = min(100, round(($totalBal / $minTotalRequired) * 100));
+
+    $fallbackCartImg = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80';
+    $resolveCartImage = function ($product) use ($fallbackCartImg): string {
+        if (is_object($product) && method_exists($product, 'imageUrl')) {
+            return $product->imageUrl($fallbackCartImg);
+        }
+
+        $img = trim((string) (is_array($product) ? ($product['image'] ?? '') : ($product->image ?? '')));
+
+        if ($img === '') {
+            return $fallbackCartImg;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['http://', 'https://'])) {
+            return $img;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['storage/', '/storage/'])) {
+            return asset(ltrim($img, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($img, 'products/')) {
+            return asset('storage/' . $img);
+        }
+
+        return file_exists(public_path('storage/' . $img))
+            ? asset('storage/' . $img)
+            : asset(ltrim($img, '/'));
+    };
 @endphp
 
 <section class="page-heading" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;">
@@ -235,7 +261,7 @@
                 <tr style="{{ $isRowUnder50 ? 'background: #fffdf5;' : '' }}">
                     <td>
                         <div class="table-product">
-                            <img src="{{ $row['product']->image }}" alt="{{ $row['product']->name }}" style="width: 46px; height: 46px; object-fit: cover; border-radius: 6px;">
+                            <img src="{{ $resolveCartImage($row['product']) }}" alt="{{ $row['product']->name }}" style="width: 46px; height: 46px; object-fit: cover; border-radius: 6px;">
                             <div>
                                 <strong>{{ $row['product']->name }}</strong>
                                 <span style="display: block; font-size: 11px; color: var(--muted);">{{ $row['product']->category }}</span>
