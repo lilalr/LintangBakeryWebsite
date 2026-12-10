@@ -15,6 +15,95 @@
 @endphp
 
 <style>
+    /* Rapikan Header & Tombol Dropdown Akun */
+    .store-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .store-nav {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+    }
+    .store-nav a,
+    .store-nav .cart-link {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .account-dropdown {
+        position: relative;
+        display: inline-block;
+    }
+    .account-dropdown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid #d7ccc8;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #3e2723;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .account-dropdown-btn:hover {
+        background: #faf5f0;
+        border-color: #bcaaa4;
+    }
+    .account-dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 175px;
+        background: #ffffff;
+        border: 1px solid #ebd9c7;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(62, 39, 35, 0.12);
+        padding: 6px;
+        z-index: 999;
+    }
+    .account-dropdown.is-open .account-dropdown-menu,
+    .account-dropdown:focus-within .account-dropdown-menu {
+        display: block;
+    }
+    .account-dropdown-menu a,
+    .account-dropdown-menu .dropdown-logout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 12px;
+        border: none;
+        background: transparent;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #3e2723;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+    .account-dropdown-menu a:hover,
+    .account-dropdown-menu .dropdown-logout:hover {
+        background: #fdf6ef;
+        color: #70452d;
+    }
+    .dropdown-divider {
+        height: 1px;
+        background: #efe2d5;
+        margin: 4px 0;
+    }
+
     /* Styling Checkout Grid & Form Card */
     .checkout-grid {
         display: grid;
@@ -353,7 +442,7 @@
                         <span class="qris-logo">QRIS</span>
                         <span class="qris-tag-national">STANDAR NASIONAL</span>
                     </div>
-                    <span class="qris-nmid">NMID: ID1020261014001</span>
+                    <span class="qris-nmid">NMID: ID1024356194455</span>
                 </div>
 
                 <div class="qris-merchant-title">LINTANG BAKERY</div>
@@ -452,6 +541,26 @@
     const DP_AMOUNT = {{ (int) $dp }};
     const REMAINING_AMOUNT = {{ (int) $remaining }};
 
+    // Toggle menu dropdown Akun Saya di header
+    function initAccountDropdown() {
+        const dropdown = document.querySelector('.account-dropdown');
+        if (!dropdown) return;
+
+        const btn = dropdown.querySelector('.account-dropdown-btn');
+        if (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                dropdown.classList.toggle('is-open');
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (!dropdown.contains(e.target)) {
+                dropdown.classList.remove('is-open');
+            }
+        });
+    }
+
     function getActivePaymentType() {
         const checked = document.querySelector('input[name="payment_type"]:checked');
         return checked ? checked.value : 'full';
@@ -478,97 +587,91 @@
     }
 
     // Fungsi memanggil API QRIS Midtrans Kasir (server.js)
-        async function updateDynamicQris(amount) {
-            const img = document.getElementById('qrisCheckoutImage');
-            const btnDownload = document.getElementById('btnDownloadQris');
-            
-            // Tampilkan indikator loading sementara
-            if (img) img.style.opacity = '0.3';
+    async function updateDynamicQris(amount) {
+        const img = document.getElementById('qrisCheckoutImage');
+        const btnDownload = document.getElementById('btnDownloadQris');
 
-            try {
-                // Panggil endpoint kasir yang berjalan di port 3000
-                const response = await fetch('http://localhost:3000/api/generate_qris', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        order_id: 'LB-ONLINE-' + Date.now(),
-                        gross_amount: amount
-                    })
-                });
+        if (img) img.style.opacity = '0.3';
 
-                const data = await response.json();
+        try {
+            const response = await fetch('http://localhost:3000/api/generate_qris', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    order_id: 'LB-ONLINE-' + Date.now(),
+                    gross_amount: amount
+                })
+            });
 
-                if (data.qr_url) {
-                    // Pasang gambar QRIS dari API Kasir Midtrans
-                    if (img) {
-                        img.src = data.qr_url;
-                        img.style.opacity = '1';
-                    }
-                    if (btnDownload) btnDownload.href = data.qr_url;
-                } else if (data.qr_string) {
-                    // Fallback jika API mengembalikan QR string
-                    const generatedUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(data.qr_string);
-                    if (img) {
-                        img.src = generatedUrl;
-                        img.style.opacity = '1';
-                    }
-                    if (btnDownload) btnDownload.href = generatedUrl;
+            const data = await response.json();
+
+            if (data.qr_url) {
+                if (img) {
+                    img.src = data.qr_url;
+                    img.style.opacity = '1';
                 }
-            } catch (error) {
-                console.error('Gagal mengambil QRIS dari server kasir:', error);
-                // Fallback jika server.js belum dinyalakan
-                if (img) img.style.opacity = '1';
+                if (btnDownload) btnDownload.href = data.qr_url;
+            } else if (data.qr_string) {
+                const generatedUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(data.qr_string);
+                if (img) {
+                    img.src = generatedUrl;
+                    img.style.opacity = '1';
+                }
+                if (btnDownload) btnDownload.href = generatedUrl;
             }
+        } catch (error) {
+            console.error('Gagal mengambil QRIS dari server kasir:', error);
+            if (img) img.style.opacity = '1';
+        }
+    }
+
+    function refreshPaymentUI() {
+        const type = getActivePaymentType();
+        const amount = getActiveAmount();
+        const method = document.getElementById('paymentMethodSelect').value;
+        const formattedAmount = 'Rp ' + amount.toLocaleString('id-ID');
+
+        const bankAmtEl = document.getElementById('bankTransferAmount');
+        if (bankAmtEl) bankAmtEl.textContent = formattedAmount;
+
+        const qrisAmtEl = document.getElementById('qrisAmountDisplay');
+        if (qrisAmtEl) qrisAmtEl.textContent = formattedAmount;
+
+        const qrisTypeEl = document.getElementById('qrisTypeDisplay');
+        if (qrisTypeEl) {
+            qrisTypeEl.textContent = type === 'dp' ? 'Pembayaran Uang Muka 65% (DP)' : 'Pembayaran Lunas';
         }
 
-        function refreshPaymentUI() {
-            const type = getActivePaymentType();
-            const amount = getActiveAmount();
-            const method = document.getElementById('paymentMethodSelect').value;
-            const formattedAmount = 'Rp ' + amount.toLocaleString('id-ID');
+        if (method === 'qris') {
+            updateDynamicQris(amount);
+        }
 
-            const bankAmtEl = document.getElementById('bankTransferAmount');
-            if (bankAmtEl) bankAmtEl.textContent = formattedAmount;
+        const bankBox = document.getElementById('bankTransferSection');
+        const qrisBox = document.getElementById('qrisSection');
+        if (method === 'qris') {
+            if (bankBox) bankBox.style.display = 'none';
+            if (qrisBox) qrisBox.style.display = 'block';
+        } else {
+            if (bankBox) bankBox.style.display = 'block';
+            if (qrisBox) qrisBox.style.display = 'none';
+        }
 
-            const qrisAmtEl = document.getElementById('qrisAmountDisplay');
-            if (qrisAmtEl) qrisAmtEl.textContent = formattedAmount;
-
-            const qrisTypeEl = document.getElementById('qrisTypeDisplay');
-            if (qrisTypeEl) {
-                qrisTypeEl.textContent = type === 'dp' ? 'Pembayaran Uang Muka 65% (DP)' : 'Pembayaran Lunas';
-            }
-
-            // Panggil API QRIS Kasir saat metode QRIS dipilih
-            if (method === 'qris') {
-                updateDynamicQris(amount);
-            }
-
-            const bankBox = document.getElementById('bankTransferSection');
-            const qrisBox = document.getElementById('qrisSection');
-            if (method === 'qris') {
-                if (bankBox) bankBox.style.display = 'none';
-                if (qrisBox) qrisBox.style.display = 'block';
+        const summaryPayNowWrap = document.getElementById('summaryPayNowWrap');
+        const summaryFullWrap = document.getElementById('summaryFullWrap');
+        if (summaryPayNowWrap && summaryFullWrap) {
+            if (type === 'dp') {
+                summaryPayNowWrap.style.display = 'block';
+                summaryFullWrap.style.display = 'none';
+                document.getElementById('summaryPayNowVal').textContent = 'Rp ' + DP_AMOUNT.toLocaleString('id-ID');
+                document.getElementById('summaryRemainingVal').textContent = 'Rp ' + REMAINING_AMOUNT.toLocaleString('id-ID');
             } else {
-                if (bankBox) bankBox.style.display = 'block';
-                if (qrisBox) qrisBox.style.display = 'none';
-            }
-
-            const summaryPayNowWrap = document.getElementById('summaryPayNowWrap');
-            const summaryFullWrap = document.getElementById('summaryFullWrap');
-            if (summaryPayNowWrap && summaryFullWrap) {
-                if (type === 'dp') {
-                    summaryPayNowWrap.style.display = 'block';
-                    summaryFullWrap.style.display = 'none';
-                    document.getElementById('summaryPayNowVal').textContent = 'Rp ' + DP_AMOUNT.toLocaleString('id-ID');
-                    document.getElementById('summaryRemainingVal').textContent = 'Rp ' + REMAINING_AMOUNT.toLocaleString('id-ID');
-                } else {
-                    summaryPayNowWrap.style.display = 'none';
-                    summaryFullWrap.style.display = 'block';
-                }
+                summaryPayNowWrap.style.display = 'none';
+                summaryFullWrap.style.display = 'block';
             }
         }
+    }
 
     function copyText(text, btnEl, successMsg = 'Tersalin!') {
         const setFeedback = () => {
@@ -660,6 +763,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
+        initAccountDropdown();
         initRegionDropdown();
         refreshPaymentUI();
     });

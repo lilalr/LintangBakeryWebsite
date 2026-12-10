@@ -4,6 +4,29 @@
 @section('section', 'Produk')
 
 @section('content')
+@php
+    $resolveImageUrl = function (?string $image): ?string {
+        if (! $image) {
+            return null;
+        }
+        if (\Illuminate\Support\Str::startsWith($image, ['http://', 'https://'])) {
+            return $image;
+        }
+        if (\Illuminate\Support\Str::startsWith($image, ['storage/', '/storage/'])) {
+            return asset(ltrim($image, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($image, 'products/')) {
+            return asset('storage/' . $image);
+        }
+
+        return file_exists(public_path('storage/' . $image))
+            ? asset('storage/' . $image)
+            : asset(ltrim($image, '/'));
+    };
+
+    $currentImageUrl = $product->exists ? $resolveImageUrl($product->image) : null;
+@endphp
+
 <div class="content-heading">
     <div>
         <span class="eyebrow">KATALOG TOKO</span>
@@ -17,9 +40,26 @@
 </div>
 
 <section class="form-card admin-form-card">
-    <form method="post" action="{{ $product->exists ? route('admin.produk.update', $product) : route('admin.produk.store') }}" class="stack-form">
+    <form
+        method="post"
+        action="{{ $product->exists ? route('admin.produk.update', $product) : route('admin.produk.store') }}"
+        enctype="multipart/form-data"
+        class="stack-form"
+    >
         @csrf
-        @if ($product->exists) @method('PUT') @endif
+        @if ($product->exists)
+            @method('PUT')
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                <ul style="margin: 0; padding-left: 18px;">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         <input type="hidden" name="category" value="{{ old('category', $product->category ?: 'Kue Kering') }}">
         <input type="hidden" name="sales_channel" value="{{ old('sales_channel', $product->sales_channel ?: 'both') }}">
@@ -41,21 +81,26 @@
         </label>
 
         <label>
-            Foto produk (URL)
-            <input type="url" name="image" value="{{ old('image', $product->image) }}" placeholder="https://images.unsplash.com/...">
+            Foto produk (File lokal)
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/jpg">
+            <small style="display: block; margin-top: 4px; color: #6b7280;">
+                Format: JPG, JPEG, PNG, atau WEBP. Maksimal 5 MB.
+            </small>
         </label>
 
-        <div class="form-row">
-            <label>
-                Stok saat ini (bal)
-                <input type="number" name="stock" min="0" value="{{ old('stock', $product->stock ?? 0) }}" required>
-            </label>
-            <label>
-                Batas stok minimum (bal)
-                <input type="number" name="min_stock" min="0" value="{{ old('min_stock', $product->min_stock ?? 10) }}" placeholder="Contoh: 10">
-                <small class="muted">Status "Menipis" akan aktif jika stok &le; angka ini</small>
-            </label>
-        </div>
+        @if ($currentImageUrl)
+            <div style="margin-bottom: 12px;">
+                <span style="display: block; font-size: 0.875rem; margin-bottom: 6px;">Foto saat ini:</span>
+                <img
+                    src="{{ $currentImageUrl }}"
+                    alt="{{ $product->name }}"
+                    style="max-width: 180px; height: auto; border-radius: 8px; border: 1px solid #e5e7eb;"
+                >
+            </div>
+        @endif
+
+        <input type="hidden" name="stock" value="{{ old('stock', $product->stock ?? 0) }}">
+        <input type="hidden" name="min_stock" value="{{ old('min_stock', $product->min_stock ?? 10) }}">
 
         <button class="button" type="submit">{{ $product->exists ? 'Simpan perubahan' : 'Tambah produk' }}</button>
     </form>

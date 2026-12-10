@@ -17,6 +17,32 @@
 
     $remainingTotalBal = max(0, $minTotalRequired - $totalBal);
     $progressPct = min(100, round(($totalBal / $minTotalRequired) * 100));
+
+    $fallbackCartImg = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80';
+    $resolveCartImage = function ($product) use ($fallbackCartImg): string {
+        if (is_object($product) && method_exists($product, 'imageUrl')) {
+            return $product->imageUrl($fallbackCartImg);
+        }
+
+        $img = trim((string) (is_array($product) ? ($product['image'] ?? '') : ($product->image ?? '')));
+
+        if ($img === '') {
+            return $fallbackCartImg;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['http://', 'https://'])) {
+            return $img;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['storage/', '/storage/'])) {
+            return asset(ltrim($img, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($img, 'products/')) {
+            return asset('storage/' . $img);
+        }
+
+        return file_exists(public_path('storage/' . $img))
+            ? asset('storage/' . $img)
+            : asset(ltrim($img, '/'));
+    };
 @endphp
 
 <section class="page-heading" style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;">
@@ -29,6 +55,133 @@
         <a class="button button-light" href="{{ route('store.products') }}">← Tambah Produk Lain</a>
     @endif
 </section>
+
+<style>
+    /* 1. Rapikan Header & Dropdown Akun */
+    .store-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .store-nav {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+    }
+    .store-nav a,
+    .store-nav .cart-link {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .account-dropdown {
+        position: relative;
+        display: inline-block;
+    }
+    .account-dropdown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid #d7ccc8;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #3e2723;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .account-dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 175px;
+        background: #ffffff;
+        border: 1px solid #ebd9c7;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(62, 39, 35, 0.12);
+        padding: 6px;
+        z-index: 999;
+    }
+    .account-dropdown.is-open .account-dropdown-menu,
+    .account-dropdown:focus-within .account-dropdown-menu {
+        display: block;
+    }
+    .account-dropdown-menu a,
+    .account-dropdown-menu .dropdown-logout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 12px;
+        border: none;
+        background: transparent;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #3e2723;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+    .account-dropdown-menu a:hover,
+    .account-dropdown-menu .dropdown-logout:hover {
+        background: #fdf6ef;
+        color: #70452d;
+    }
+    .dropdown-divider {
+        height: 1px;
+        background: #efe2d5;
+        margin: 4px 0;
+    }
+
+    /* 2. Cegah Tombol + / - Menumpuk Vertikal di Kartu Produk */
+    .product-grid .product-card-foot,
+    .product-grid .lb-product-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: nowrap;
+    }
+    .product-grid .product-card-foot form,
+    .product-grid .lb-product-footer form,
+    .product-grid [class*="qty"],
+    .product-grid [class*="stepper"] {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px;
+        width: auto;
+    }
+    .product-grid [class*="qty"] button,
+    .product-grid [class*="stepper"] button,
+    .product-grid .btn-qty,
+    .product-grid .qty-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        padding: 0 !important;
+        flex-shrink: 0;
+    }
+    .product-grid [class*="qty"] input,
+    .product-grid [class*="stepper"] input,
+    .product-grid .qty-input {
+        width: 44px;
+        min-width: 44px;
+        text-align: center;
+        padding: 4px 6px;
+    }
+</style>
 
 @if (count($cart))
     {{-- Notifikasi Aturan Reseller: Min 100 bal total & Min 50 bal per produk saat mix --}}
@@ -108,7 +261,7 @@
                 <tr style="{{ $isRowUnder50 ? 'background: #fffdf5;' : '' }}">
                     <td>
                         <div class="table-product">
-                            <img src="{{ $row['product']->image }}" alt="{{ $row['product']->name }}" style="width: 46px; height: 46px; object-fit: cover; border-radius: 6px;">
+                            <img src="{{ $resolveCartImage($row['product']) }}" alt="{{ $row['product']->name }}" style="width: 46px; height: 46px; object-fit: cover; border-radius: 6px;">
                             <div>
                                 <strong>{{ $row['product']->name }}</strong>
                                 <span style="display: block; font-size: 11px; color: var(--muted);">{{ $row['product']->category }}</span>
@@ -137,9 +290,23 @@
                                 <input type="hidden" name="quantity" value="{{ $row['quantity'] > 10 ? $row['quantity'] - 10 : max(1, $row['quantity'] - 1) }}">
                                 <button class="quantity-button" type="submit" aria-label="Kurangi jumlah" @disabled($row['quantity'] <= 1)>−</button>
                             </form>
-                            <span class="quantity-value" aria-live="polite" style="color: {{ $isRowUnder50 ? '#b45309' : 'inherit' }};">
-                                {{ $row['quantity'] }}
-                            </span>
+
+                            {{-- Input manual: klik angka → bisa ketik langsung --}}
+                            <form method="post" action="{{ route('cart.update', $row['product']) }}" class="qty-manual-form" style="display:inline; margin:0;">
+                                @csrf
+                                @method('PATCH')
+                                <input
+                                    type="number"
+                                    name="quantity"
+                                    value="{{ $row['quantity'] }}"
+                                    min="1"
+                                    max="10000"
+                                    class="qty-manual-input {{ $isRowUnder50 ? 'qty-warn' : '' }}"
+                                    aria-label="Jumlah {{ $row['product']->name }}"
+                                    data-price="{{ $row['product']->price_per_bal }}"
+                                >
+                            </form>
+
                             <form method="post" action="{{ route('cart.update', $row['product']) }}">
                                 @csrf
                                 @method('PATCH')
@@ -148,7 +315,7 @@
                             </form>
                         </div>
                     </td>
-                    <td><strong>Rp {{ number_format($row['subtotal'], 0, ',', '.') }}</strong></td>
+                    <td><strong data-subtotal>Rp {{ number_format($row['subtotal'], 0, ',', '.') }}</strong></td>
                     <td>
                         <form method="post" action="{{ route('cart.destroy', $row['product']) }}">
                             @csrf
@@ -164,14 +331,14 @@
 
     <div class="cart-summary">
         <div>
-            <span>Total produk ({{ $totalBal }} bal)</span>
-            <strong>Rp {{ number_format(collect($cart)->sum('subtotal'), 0, ',', '.') }}</strong>
+            <span id="cart-total-label">Total produk ({{ $totalBal }} bal)</span>
+            <strong id="cart-total-amount">Rp {{ number_format(collect($cart)->sum('subtotal'), 0, ',', '.') }}</strong>
         </div>
         <p style="margin: 6px 0 12px; font-size: 11px; color: var(--muted);">Ongkos kirim (Rp 10.000 × bal) & opsi DP/lunas dihitung saat checkout.</p>
         
         <div style="display: flex; flex-direction: column; gap: 8px;">
             @if ($isEligible)
-                <a class="button button-full" href="{{ route('checkout.index') }}">Lanjut ke Checkout ({{ $totalBal }} Bal) →</a>
+                <a class="button button-full" href="{{ route('checkout.index') }}">Lanjut ke Checkout →</a>
             @else
                 @php
                     $alertMsg = $hasUnderMinItems 
@@ -179,11 +346,7 @@
                         : 'Minimal total pemesanan online adalah 100 bal. Silakan tambahkan ' . $remainingTotalBal . ' bal lagi.';
                 @endphp
                 <button type="button" class="button button-full" style="opacity: 0.65; cursor: not-allowed; background: #92400e; border-color: #92400e;" onclick="alert('{{ $alertMsg }}')">
-                    @if ($hasUnderMinItems)
-                        Lanjut ke Checkout (Ada Produk < 50 Bal) →
-                    @else
-                        Lanjut ke Checkout (Kurang {{ $remainingTotalBal }} Bal) →
-                    @endif
+                    Lanjut ke Checkout →
                 </button>
             @endif
             <a class="button button-light button-full" href="{{ route('store.products') }}" style="margin-top: 0;">+ Tambah / Mix Produk Lain</a>

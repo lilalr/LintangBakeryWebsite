@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'endpoint' => env('WHATSAPP_API_ENDPOINT'),
+        'token'    => env('WHATSAPP_API_TOKEN'),
+    ],
+
 ];
