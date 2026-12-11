@@ -4,6 +4,32 @@
 @section('section', 'Kasir')
 
 @section('content')
+
+@php
+    $fallbackPosImg = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80';
+
+    $resolvePosImage = function (?string $image) use ($fallbackPosImg): string {
+        $img = trim((string) $image);
+
+        if ($img === '') {
+            return $fallbackPosImg;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['http://', 'https://'])) {
+            return $img;
+        }
+        if (\Illuminate\Support\Str::startsWith($img, ['storage/', '/storage/'])) {
+            return asset(ltrim($img, '/'));
+        }
+        if (\Illuminate\Support\Str::startsWith($img, 'products/')) {
+            return asset('storage/' . $img);
+        }
+
+        return file_exists(public_path('storage/' . $img))
+            ? asset('storage/' . $img)
+            : asset(ltrim($img, '/'));
+    };
+@endphp
+
 <div class="content-heading">
     <div>
         <h1>Kasir toko</h1>
@@ -27,7 +53,7 @@
                          data-price="{{ $p->price_per_bal }}" 
                          data-stock="{{ $p->stock }}" 
                          data-category="{{ $p->category }}">
-                        <img src="{{ $p->image ?: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80' }}" 
+                        <img src="{{ $resolvePosImage($p->image) }}" 
                              alt="{{ $p->name }}" class="pos-product-img">
                         <div class="pos-product-info">
                             <span class="pos-product-name">{{ $p->name }}</span>

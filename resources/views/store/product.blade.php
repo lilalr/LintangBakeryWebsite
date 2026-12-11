@@ -17,7 +17,7 @@
     {{-- Kolom Kiri: Galeri Foto & Poin Kualitas --}}
     <div class="detail-gallery">
         <div class="detail-image-box">
-            <img src="{{ $product->image ?: '/images/products/kueTambang.jpg' }}" alt="{{ $product->name }}">
+            <img src="{{ $product->imageUrl('/images/products/tambang-besar.jpg') }}" alt="{{ $product->name }}">
         </div>
 
         <div class="detail-feature-chips">

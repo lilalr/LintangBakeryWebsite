@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Product extends Model
 {
@@ -61,5 +62,30 @@ class Product extends Model
         }
 
         return 'Aman';
+    }
+
+    public function imageUrl(string $fallback = '/images/products/tambang-besar.jpg'): string
+    {
+        $img = trim((string) $this->image);
+
+        if ($img === '') {
+            return $fallback;
+        }
+
+        if (Str::startsWith($img, ['http://', 'https://'])) {
+            return $img;
+        }
+
+        if (Str::startsWith($img, ['storage/', '/storage/'])) {
+            return asset(ltrim($img, '/'));
+        }
+
+        if (Str::startsWith($img, 'products/')) {
+            return asset('storage/'.$img);
+        }
+
+        return file_exists(public_path('storage/'.$img))
+            ? asset('storage/'.$img)
+            : asset(ltrim($img, '/'));
     }
 }

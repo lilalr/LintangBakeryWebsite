@@ -9,7 +9,7 @@
         class="product-image lb-product-image"
     >
         <img
-            src="{{ $product->image ?: '/images/products/tambang-besar.jpg' }}"
+            src="{{ $product->imageUrl('/images/products/tambang-besar.jpg') }}"
             alt="{{ $product->name }}"
             loading="lazy"
         >

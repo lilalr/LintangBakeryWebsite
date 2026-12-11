@@ -10,3 +10,6 @@ node_modules
 /.phpunit.result.cache
 /database/database.sqlite
 /.agents
+/auth_session/
+/wa-local-service/auth_session/
+/wa-local-service/node_modules/
