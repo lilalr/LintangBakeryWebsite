@@ -26,22 +26,6 @@ class StockController extends Controller
     /** Ringkasan stok: status, stok minimum, kedaluwarsa terdekat, dan peringatan. */
     public function index(StockService $stock): View
     {
-        // Sinkronisasi batch kedaluwarsa dari mutasi masuk jika batch belum tercatat
-        $inboundMutations = StockMutation::where('type', 'in')->whereNotNull('expiry_date')->get();
-        foreach ($inboundMutations as $m) {
-            $exists = StockBatch::where('product_id', $m->product_id)
-                ->where('expiry_date', $m->expiry_date)
-                ->exists();
-            if (! $exists) {
-                StockBatch::create([
-                    'product_id' => $m->product_id,
-                    'quantity' => $m->quantity,
-                    'received_date' => $m->mutation_date ?? $m->created_at?->toDateString() ?? now()->toDateString(),
-                    'expiry_date' => $m->expiry_date,
-                ]);
-            }
-        }
-
         $alerts = $stock->alerts();
         $batches = StockBatch::with('product')
             ->where('quantity', '>', 0)
