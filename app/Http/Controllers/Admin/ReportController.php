@@ -13,10 +13,11 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Border;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -38,125 +39,237 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $report = $this->reportData($request);
-        $filename = 'laporan-penjualan-detail-'.$report['startDate'].'-'.$report['endDate'].'.xlsx';
+        $filename = 'laporan-penjualan-lengkap-'.$report['startDate'].'-'.$report['endDate'].'.xlsx';
 
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Laporan Penjualan');
+        return response()->streamDownload(function () use ($report): void {
+            $options = new Options();
+            $writer = new Writer($options);
+            $writer->openToFile('php://output');
 
-        // Ringkasan di bagian atas
-        $rowNum = 1;
-        $sheet->setCellValue("A{$rowNum}", 'Laporan Detail Transaksi Penjualan - Lintang Bakery');
-        $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true)->setSize(13);
+            $makeStyle = static function (
+                bool $bold = false,
+                ?int $fontSize = null,
+                ?string $fontColor = null,
+                ?string $bgColor = null,
+                ?Border $border = null
+            ): Style {
+                $style = new Style();
 
-        $metaRows = [
-            ['Periode', $report['startDate'].' s.d. '.$report['endDate']],
-            ['Kanal Penjualan', match ($report['currentChannel']) {
+                if ($bold) {
+                    $style = $style->withFontBold(true);
+                }
+                if ($fontSize !== null) {
+                    $style = $style->withFontSize($fontSize);
+                }
+                if ($fontColor !== null) {
+                    $style = $style->withFontColor($fontColor);
+                }
+                if ($bgColor !== null) {
+                    $style = $style->withBackgroundColor($bgColor);
+                }
+                if ($border !== null) {
+                    $style = $style->withBorder($border);
+                }
+
+                return $style;
+            };
+
+            $titleStyle = $makeStyle(true, 13, '4A2C18');
+            $sectionTitleStyle = $makeStyle(true, 11, '4A2C18');
+            $headerStyle = $makeStyle(true, null, null, 'F5ECE1');
+            $dataStyle = $makeStyle(false);
+            $boldDataStyle = $makeStyle(true);
+
+            $makeRow = static function (array $values, ?Style $style = null): Row {
+                return $style !== null
+                    ? Row::fromValuesWithStyle($values, $style)
+                    : Row::fromValues($values);
+            };
+
+            // =========================================================
+            // SHEET 1: RINGKASAN
+            // =========================================================
+            $sheetSummary = $writer->getCurrentSheet();
+            $sheetSummary->setName('Ringkasan');
+
+            $writer->addRow($makeRow(['LAPORAN PENJUALAN - LINTANG BAKERY'], $titleStyle));
+            $writer->addRow($makeRow(['Periode', $report['startDate'].' s.d. '.$report['endDate']], $dataStyle));
+            $writer->addRow($makeRow(['Kanal Penjualan', match ($report['currentChannel']) {
                 'online' => 'Online',
                 'offline' => 'Offline',
                 default => 'Semua Kanal (Online & Offline)',
-            }],
-            ['Metode Pembayaran', match ($report['currentPaymentMethod']) {
+            }], $dataStyle));
+            $writer->addRow($makeRow(['Metode Pembayaran', match ($report['currentPaymentMethod']) {
                 'cash' => 'Tunai',
                 'qris' => 'QRIS',
                 'bank_transfer' => 'Transfer',
                 default => 'Semua Metode',
-            }],
-        ];
+            }], $dataStyle));
+            if (! empty($report['searchBuyer'])) {
+                $writer->addRow($makeRow(['Filter Nama Pelanggan', $report['searchBuyer']], $dataStyle));
+            }
+            $writer->addRow(Row::fromValues([]));
 
-        if (! empty($report['searchBuyer'])) {
-            $metaRows[] = ['Filter Nama Pelanggan', $report['searchBuyer']];
-        }
+            $writer->addRow($makeRow(['Ringkasan Metrik'], $sectionTitleStyle));
+            $writer->addRow($makeRow(['Metrik', 'Nilai'], $headerStyle));
+            $writer->addRow($makeRow(['Total Transaksi', (int) $report['totalTransactions']], $dataStyle));
+            $writer->addRow($makeRow(['Total Penjualan (Kotor)', (float) $report['totalRevenue']], $boldDataStyle));
+            $writer->addRow($makeRow(['Item Terjual (bal)', (int) $report['totalItemsSold']], $dataStyle));
+            $writer->addRow($makeRow(['Rata-rata Transaksi', (float) $report['averageOrderValue']], $dataStyle));
+            $writer->addRow($makeRow(['Kerugian Stok', (float) ($report['totalLoss'] ?? 0)], $dataStyle));
+            $writer->addRow(Row::fromValues([]));
 
-        $metaRows[] = ['Total Transaksi', count($report['transactionDetails'])];
-        $metaRows[] = ['Total Penjualan (Kotor)', (float) $report['totalRevenue']];
+            $writer->addRow($makeRow(['Perbandingan Kanal'], $sectionTitleStyle));
+            $writer->addRow($makeRow(['Kanal', 'Nominal (Rp)', 'Persentase', 'Jumlah Transaksi'], $headerStyle));
+            $writer->addRow($makeRow([
+                'Penjualan Offline',
+                (float) $report['offlineRevenue'],
+                ($report['offlinePct'] ?? 0).'%',
+                (int) ($report['offlineCount'] ?? 0),
+            ], $dataStyle));
+            $writer->addRow($makeRow([
+                'Pesanan Online (Website)',
+                (float) $report['onlineRevenue'],
+                ($report['onlinePct'] ?? 0).'%',
+                (int) ($report['onlineCount'] ?? 0),
+            ], $dataStyle));
+            $writer->addRow(Row::fromValues([]));
 
-        foreach ($metaRows as $meta) {
-            $rowNum++;
-            $sheet->setCellValue("A{$rowNum}", $meta[0]);
-            $sheet->setCellValue("B{$rowNum}", $meta[1]);
-            $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true);
-        }
+            $writer->addRow($makeRow(['Rincian Metode Pembayaran'], $sectionTitleStyle));
+            $writer->addRow($makeRow(['Metode Pembayaran', 'Nominal (Rp)'], $headerStyle));
+            $writer->addRow($makeRow(['Tunai (Offline)', (float) ($report['totalCash'] ?? 0)], $dataStyle));
+            $writer->addRow($makeRow(['QRIS (Offline & Online)', (float) ($report['totalQris'] ?? 0)], $boldDataStyle));
+            $writer->addRow($makeRow(['  - QRIS Offline', (float) ($report['totalStoreQris'] ?? 0)], $dataStyle));
+            $writer->addRow($makeRow(['  - QRIS Online', (float) ($report['totalOnlineQris'] ?? 0)], $dataStyle));
+            $writer->addRow($makeRow(['Transfer Bank (Online)', (float) ($report['totalOnlineBankTransfer'] ?? 0)], $dataStyle));
 
-        // Jarak 1 baris kosong lalu header tabel
-        $rowNum += 2;
-        $headerRow = $rowNum;
+            // =========================================================
+            // SHEET 2: PENJUALAN HARIAN
+            // =========================================================
+            $sheetDaily = $writer->addNewSheetAndMakeItCurrent();
+            $sheetDaily->setName('Penjualan Harian');
 
-        $headings = [
-            'No',
-            'Tanggal & Waktu',
-            'No. Transaksi / Kode',
-            'Kanal',
-            'Nama Pelanggan',
-            'Kontak / Telp',
-            'Daftar Item Kue',
-            'Total Qty (bal)',
-            'Metode Pembayaran',
-            'Status',
-            'Total Penjualan (Rp)',
-        ];
+            $writer->addRow($makeRow(['PENJUALAN HARIAN - LINTANG BAKERY'], $titleStyle));
+            $writer->addRow(Row::fromValues([]));
+            $writer->addRow($makeRow([
+                'No',
+                'Tanggal',
+                'Jumlah Transaksi',
+                'Item Terjual (bal)',
+                'Penjualan Offline (Rp)',
+                'Penjualan Online (Rp)',
+                'Total Penjualan Harian (Rp)',
+            ], $headerStyle));
 
-        $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
-        foreach ($headings as $i => $heading) {
-            $sheet->setCellValue($colLetters[$i].$headerRow, $heading);
-        }
-
-        // Styling header tabel
-        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
-            'font' => ['bold' => true],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => 'F5ECE1'],
-            ],
-            'alignment' => [
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
-        ]);
-
-        // Isi baris transaksi
-        foreach ($report['transactionDetails'] as $idx => $row) {
-            $rowNum++;
-            $itemStrings = [];
-            $totalQty = 0;
-
-            foreach ($row['items'] as $item) {
-                $qty = (int) $item['quantity'];
-                $totalQty += $qty;
-                $itemStrings[] = $item['name'].' ('.$qty.' bal @ Rp '.number_format((float) $item['unit_price'], 0, ',', '.').')';
+            if (empty($report['dailyBreakdown']) || count($report['dailyBreakdown']) === 0) {
+                $writer->addRow($makeRow(['-', 'Belum ada penjualan pada periode ini.', 0, 0, 0, 0, 0], $dataStyle));
+            } else {
+                foreach ($report['dailyBreakdown'] as $idx => $dayRow) {
+                    $dailyTotal = (float) ($dayRow['online'] ?? 0) + (float) ($dayRow['offline'] ?? 0);
+                    $writer->addRow($makeRow([
+                        $idx + 1,
+                        $dayRow['date'],
+                        (int) ($dayRow['transactions'] ?? 0),
+                        (int) ($dayRow['items'] ?? 0),
+                        (float) ($dayRow['offline'] ?? 0),
+                        (float) ($dayRow['online'] ?? 0),
+                        $dailyTotal,
+                    ], $dataStyle));
+                }
             }
 
-            $values = [
-                $idx + 1,
-                $row['date_formatted'],
-                $row['code'],
-                $row['source'],
-                $row['buyer'],
-                $row['phone'] ?? '-',
-                implode('; ', $itemStrings),
-                $totalQty,
-                $row['payment_method'],
-                $row['status'],
-                (float) $row['total_revenue'],
-            ];
+            // =========================================================
+            // SHEET 3: PRODUK TERLARIS
+            // =========================================================
+            $sheetProducts = $writer->addNewSheetAndMakeItCurrent();
+            $sheetProducts->setName('Produk Terlaris');
 
-            foreach ($values as $i => $val) {
-                $sheet->setCellValue($colLetters[$i].$rowNum, $val);
+            $writer->addRow($makeRow(['PRODUK TERLARIS - LINTANG BAKERY'], $titleStyle));
+            $writer->addRow(Row::fromValues([]));
+            $writer->addRow($makeRow([
+                'Peringkat',
+                'Nama Produk',
+                'Jumlah Terjual (bal)',
+                'Total Pendapatan (Rp)',
+            ], $headerStyle));
+
+            if (empty($report['bestSellers']) || count($report['bestSellers']) === 0) {
+                $writer->addRow($makeRow(['-', 'Belum ada data produk terjual pada periode ini.', 0, 0], $dataStyle));
+            } else {
+                foreach ($report['bestSellers'] as $idx => $prod) {
+                    $writer->addRow($makeRow([
+                        $idx + 1,
+                        $prod['name'],
+                        (int) ($prod['quantity'] ?? 0),
+                        (float) ($prod['revenue'] ?? 0),
+                    ], $dataStyle));
+                }
             }
 
-            // Format angka ribuan untuk Qty dan Total Penjualan
-            $sheet->getStyle("H{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
-            $sheet->getStyle("K{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
-        }
+            // =========================================================
+            // SHEET 4: RIWAYAT TRANSAKSI
+            // =========================================================
+            $sheetTrx = $writer->addNewSheetAndMakeItCurrent();
+            $sheetTrx->setName('Riwayat Transaksi');
 
-        // Auto-fit lebar kolom A sampai K
-        foreach ($colLetters as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
-        }
+            $writer->addRow($makeRow(['RIWAYAT TRANSAKSI - LINTANG BAKERY'], $titleStyle));
+            $writer->addRow(Row::fromValues([]));
+            $writer->addRow($makeRow([
+                'No',
+                'Tanggal & Waktu',
+                'No. Transaksi / Kode',
+                'Kanal',
+                'Nama Pelanggan',
+                'Kontak / Telp',
+                'Daftar Item Kue',
+                'Total Qty (bal)',
+                'Metode Pembayaran',
+                'Status',
+                'Total Penjualan (Rp)',
+            ], $headerStyle));
 
-        $writer = new Xlsx($spreadsheet);
+            if (empty($report['transactionDetails']) || count($report['transactionDetails']) === 0) {
+                $writer->addRow($makeRow([
+                    '-',
+                    '-',
+                    '-',
+                    '-',
+                    'Belum ada transaksi yang sesuai dengan filter ini pada periode terpilih.',
+                    '-',
+                    '-',
+                    0,
+                    '-',
+                    '-',
+                    0,
+                ], $dataStyle));
+            } else {
+                foreach ($report['transactionDetails'] as $idx => $row) {
+                    $itemStrings = [];
+                    $totalQty = 0;
 
-        return response()->streamDownload(function () use ($writer): void {
-            $writer->save('php://output');
+                    foreach ($row['items'] as $item) {
+                        $qty = (int) $item['quantity'];
+                        $totalQty += $qty;
+                        $itemStrings[] = $item['name'].' ('.$qty.' bal @ Rp '.number_format((float) $item['unit_price'], 0, ',', '.').')';
+                    }
+
+                    $writer->addRow($makeRow([
+                        $idx + 1,
+                        $row['date_formatted'],
+                        $row['code'],
+                        $row['source'],
+                        $row['buyer'],
+                        $row['phone'] ?? '-',
+                        implode('; ', $itemStrings),
+                        $totalQty,
+                        $row['payment_method'],
+                        $row['status'],
+                        (float) $row['total_revenue'],
+                    ], $dataStyle));
+                }
+            }
+
+            $writer->close();
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
