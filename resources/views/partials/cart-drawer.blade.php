@@ -155,11 +155,18 @@
                 </a>
             @else
                 <p class="cart-drawer-note">✓ Min. order 100 bal (mix 50/50) terpenuhi.</p>
-                <a href="{{ route('checkout.index') }}" class="cart-drawer-checkout-btn">
-                    <span>CHECKOUT ({{ $cartDrawerCount }} BAL)</span>
-                    <span>•</span>
-                    <span>Rp {{ number_format($cartDrawerTotal, 0, ',', '.') }}</span>
-                </a>
+                <div style="display:flex; gap:10px;">
+                    <a href="{{ route('cart.index') }}"
+                       class="cart-drawer-checkout-btn"
+                       style="flex:1; width:auto; background:#fff; color:#4a2c18; border:1.5px solid #4a2c18; justify-content:center;">
+                        <span>KE KERANJANG</span>
+                    </a>
+                    <a href="{{ route('checkout.index') }}"
+                       class="cart-drawer-checkout-btn"
+                       style="flex:1; width:auto; justify-content:center;">
+                        <span>CHECKOUT</span>
+                    </a>
+                </div>
             @endif
         </div>
     @endif
