@@ -29,6 +29,25 @@ class StockService
     {
         return DB::transaction(function () use ($product, $quantity, $reason, $meta): StockMovement {
             $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
+
+            // Opsional: buang & catat batch yang sudah kedaluwarsa sebelum menambah stok baru
+            $expiredBatches = StockBatch::where('product_id', $locked->id)
+                ->where('quantity', '>', 0)
+                ->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<', now()->toDateString())
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($expiredBatches as $expired) {
+                $expQty = $expired->quantity;
+                $locked->decrement('stock', $expQty);
+                $expired->delete();
+                $this->record($locked, 'Keluar', $expQty, 'Kedaluwarsa', [
+                    'date' => $meta['date'] ?? now()->toDateString(),
+                    'note' => 'Otomatis terbuang saat restock batch baru (exp ' . $expired->expiry_date->format('d/m/Y') . ')',
+                ]);
+            }
+
             $locked->increment('stock', $quantity);
 
             if (in_array($reason, self::BATCH_SOURCES, true)) {
@@ -100,6 +119,7 @@ class StockService
             ->where('quantity', '>', 0)
             ->whereNotNull('expiry_date')
             ->whereDate('expiry_date', '<=', now()->addDays(self::EXPIRY_ALERT_DAYS)->toDateString())
+            ->whereHas('product', fn ($query) => $query->whereIn('sales_channel', ['offline', 'both']))
             ->orderBy('expiry_date')
             ->get()
             ->unique('product_id')

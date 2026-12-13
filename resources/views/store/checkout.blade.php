@@ -4,9 +4,19 @@
 
 @section('content')
 @php
+    $cityDistancesMap = $cityDistances ?? \App\Http\Controllers\CheckoutController::CITY_DISTANCES_KM;
+    $defaultDistanceKm = (float) ($defaultDistance ?? \App\Http\Controllers\CheckoutController::DEFAULT_DISTANCE_KM);
+
     $subtotal = collect($cart)->sum('subtotal');
     $quantity = collect($cart)->sum('quantity');
-    $shipping = $quantity * 10000;
+
+    $defaultProvince = old('province', 'D.I. Yogyakarta');
+    $initialCities = $regions[$defaultProvince] ?? [];
+    $defaultCity = old('city', in_array('Kota Yogyakarta', $initialCities, true) ? 'Kota Yogyakarta' : ($initialCities[0] ?? ''));
+
+    $activeDistanceKm = (float) ($cityDistancesMap[$defaultCity] ?? $defaultDistanceKm);
+    $ratePerBal = \App\Http\Controllers\CheckoutController::shippingRatePerBal($activeDistanceKm);
+    $shipping = $quantity * $ratePerBal;
     $total = $subtotal + $shipping;
     $dp = (int) round($subtotal * 0.65);
     $remaining = $total - $dp;
@@ -138,6 +148,12 @@
         font-size: 14px;
         outline: none;
         box-sizing: border-box;
+    }
+    .shipping-info-note {
+        margin-top: -6px;
+        margin-bottom: 14px;
+        font-size: 12px;
+        color: #795548;
     }
 
     /* Pilihan Payment Type (Full vs DP) */
@@ -307,7 +323,7 @@
 <section class="page-heading">
     <span class="eyebrow">SATU LANGKAH LAGI</span>
     <h1>Checkout pesanan</h1>
-    <p>Isi data penerima dan pilih metode pembayaran resmi Lintang Bakery.</p>
+    <p>Isi data penerima dan pilih metode pembayaran resmi Lintang Bakery (pengiriman dari Ciamis).</p>
 </section>
 
 <div class="checkout-grid">
@@ -325,19 +341,20 @@
         </label>
         <div class="form-row">
             <label>Provinsi
-                <select name="province" id="provinceSelect" required onchange="onProvinceChanged()">
+                <select name="province" id="provinceSelect" required onchange="onProvinceChanged(false)">
                     <option value="">-- Pilih Provinsi Tujuan --</option>
                     @foreach (array_keys($regions) as $prov)
-                        <option value="{{ $prov }}" @selected(old('province', 'D.I. Yogyakarta') === $prov)>{{ $prov }}</option>
+                        <option value="{{ $prov }}" @selected($defaultProvince === $prov)>{{ $prov }}</option>
                     @endforeach
                 </select>
             </label>
             <label>Kota / Kabupaten
-                <select name="city" id="citySelect" required>
+                <select name="city" id="citySelect" required onchange="onCityChanged()">
                     <option value="">-- Pilih Kota / Kabupaten --</option>
                 </select>
             </label>
         </div>
+        
 
         <h2 style="margin-top: 10px;">Pembayaran</h2>
 
@@ -347,14 +364,14 @@
                 <input type="radio" id="payment_type_full" name="payment_type" value="full" @checked($defaultType === 'full') onchange="refreshPaymentUI()">
                 <div>
                     <div class="choice-title">Lunas di muka</div>
-                    <div class="choice-desc">Bayar penuh seluruh pesanan: <strong>Rp {{ number_format($total, 0, ',', '.') }}</strong> (sudah termasuk ongkir).</div>
+                    <div class="choice-desc">Bayar penuh seluruh pesanan: <strong id="fullOptionAmount">Rp {{ number_format($total, 0, ',', '.') }}</strong> (sudah termasuk ongkir).</div>
                 </div>
             </label>
             <label class="choice-card" for="payment_type_dp">
                 <input type="radio" id="payment_type_dp" name="payment_type" value="dp" @checked($defaultType === 'dp') onchange="refreshPaymentUI()">
                 <div>
                     <div class="choice-title">Uang muka 65% (DP)</div>
-                    <div class="choice-desc">Bayar DP <strong>Rp {{ number_format($dp, 0, ',', '.') }}</strong> sekarang, sisa pelunasan <strong>Rp {{ number_format($remaining, 0, ',', '.') }}</strong> menyusul saat siap kirim.</div>
+                    <div class="choice-desc">Bayar DP <strong>Rp {{ number_format($dp, 0, ',', '.') }}</strong> sekarang, sisa pelunasan <strong id="dpRemainingOptionAmount">Rp {{ number_format($remaining, 0, ',', '.') }}</strong> menyusul saat siap kirim.</div>
                 </div>
             </label>
         </div>
@@ -446,7 +463,7 @@
                 </div>
 
                 <div class="qris-merchant-title">LINTANG BAKERY</div>
-                <div class="qris-merchant-city">YOGYAKARTA</div>
+                <div class="qris-merchant-city">CIAMIS</div>
 
                 <div class="qris-amount-wrap">
                     <span class="qris-amount-label">Nominal QRIS Otomatis:</span>
@@ -508,12 +525,12 @@
             </div>
         @endforeach
         <div class="summary-line">
-            <span>Ongkir (Rp 10.000 × jumlah bal)</span>
-            <strong>Rp {{ number_format($shipping, 0, ',', '.') }}</strong>
+            <span id="summaryShippingLabel">Ongkir (Rp {{ number_format($ratePerBal, 0, ',', '.') }} × {{ $quantity }} bal · ±{{ $activeDistanceKm }} km)</span>
+            <strong id="summaryShippingVal">Rp {{ number_format($shipping, 0, ',', '.') }}</strong>
         </div>
         <div class="summary-line" style="border-top: 1.5px solid #ebd9c7; margin-top: 8px; padding-top: 12px;">
             <span>Total keseluruhan</span>
-            <strong style="font-size: 14px;">Rp {{ number_format($total, 0, ',', '.') }}</strong>
+            <strong id="summaryGrandTotalVal" style="font-size: 14px;">Rp {{ number_format($total, 0, ',', '.') }}</strong>
         </div>
 
         <div id="summaryPayNowWrap" class="summary-highlight-row" style="{{ $defaultType === 'dp' ? '' : 'display:none;' }}">
@@ -530,16 +547,98 @@
         <div id="summaryFullWrap" class="summary-highlight-row" style="{{ $defaultType === 'full' ? '' : 'display:none;' }}">
             <div class="summary-line" style="padding: 4px 0; border: none; font-size: 12px; font-weight: 700; color: var(--brown-dark);">
                 <span>Total yang Harus Dibayar</span>
-                <strong style="color: var(--brown); font-size: 16px;">Rp {{ number_format($total, 0, ',', '.') }}</strong>
+                <strong id="summaryFullPayVal" style="color: var(--brown); font-size: 16px;">Rp {{ number_format($total, 0, ',', '.') }}</strong>
             </div>
         </div>
     </aside>
 </div>
 
 <script>
-    const TOTAL_AMOUNT = {{ (int) $total }};
-    const DP_AMOUNT = {{ (int) $dp }};
-    const REMAINING_AMOUNT = {{ (int) $remaining }};
+    const SUBTOTAL_AMOUNT = {{ (int) $subtotal }};
+    const TOTAL_QTY = {{ (int) $quantity }};
+    const CITY_DISTANCES = @json($cityDistancesMap);
+    const DEFAULT_DISTANCE_KM = {{ (float) $defaultDistanceKm }};
+
+    let currentTotalAmount = {{ (int) $total }};
+    let currentDpAmount = {{ (int) $dp }};
+    let currentRemainingAmount = {{ (int) $remaining }};
+
+    function formatRupiah(num) {
+        return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function getRatePerBal(distanceKm) {
+        const km = Number(distanceKm ?? DEFAULT_DISTANCE_KM);
+        if (km <= 150) {
+            return 10000;
+        }
+        if (km <= 350) {
+            return 15000;
+        }
+        return 15000;
+    }
+
+    function recalculateShippingAndTotals() {
+        const citySelect = document.getElementById('citySelect');
+        const selectedCity = citySelect ? citySelect.value : '';
+        const distanceKm = selectedCity && Object.prototype.hasOwnProperty.call(CITY_DISTANCES, selectedCity)
+            ? Number(CITY_DISTANCES[selectedCity])
+            : DEFAULT_DISTANCE_KM;
+
+        const ratePerBal = getRatePerBal(distanceKm);
+        const shippingCost = TOTAL_QTY * ratePerBal;
+
+        currentTotalAmount = SUBTOTAL_AMOUNT + shippingCost;
+        currentDpAmount = Math.round(SUBTOTAL_AMOUNT * 0.65);
+        currentRemainingAmount = currentTotalAmount - currentDpAmount;
+
+        const distInfoEl = document.getElementById('shippingDistanceInfo');
+        if (distInfoEl) {
+            distInfoEl.textContent = `Dari Ciamis (±${distanceKm} km): Tarif ${formatRupiah(ratePerBal)}/bal (≤150 km: Rp 10.000/bal, 150–350 km: Rp 15.000/bal).`;
+        }
+
+        const shippingLabelEl = document.getElementById('summaryShippingLabel');
+        if (shippingLabelEl) {
+            shippingLabelEl.textContent = `Ongkir (${formatRupiah(ratePerBal)} × ${TOTAL_QTY} bal · ±${distanceKm} km)`;
+        }
+
+        const shippingValEl = document.getElementById('summaryShippingVal');
+        if (shippingValEl) {
+            shippingValEl.textContent = formatRupiah(shippingCost);
+        }
+
+        const grandTotalEl = document.getElementById('summaryGrandTotalVal');
+        if (grandTotalEl) {
+            grandTotalEl.textContent = formatRupiah(currentTotalAmount);
+        }
+
+        const fullPayEl = document.getElementById('summaryFullPayVal');
+        if (fullPayEl) {
+            fullPayEl.textContent = formatRupiah(currentTotalAmount);
+        }
+
+        const fullOptionEl = document.getElementById('fullOptionAmount');
+        if (fullOptionEl) {
+            fullOptionEl.textContent = formatRupiah(currentTotalAmount);
+        }
+
+        const dpRemOptionEl = document.getElementById('dpRemainingOptionAmount');
+        if (dpRemOptionEl) {
+            dpRemOptionEl.textContent = formatRupiah(currentRemainingAmount);
+        }
+
+        const payNowValEl = document.getElementById('summaryPayNowVal');
+        if (payNowValEl) {
+            payNowValEl.textContent = formatRupiah(currentDpAmount);
+        }
+
+        const remValEl = document.getElementById('summaryRemainingVal');
+        if (remValEl) {
+            remValEl.textContent = formatRupiah(currentRemainingAmount);
+        }
+
+        refreshPaymentUI();
+    }
 
     // Toggle menu dropdown Akun Saya di header
     function initAccountDropdown() {
@@ -567,23 +666,7 @@
     }
 
     function getActiveAmount() {
-        return getActivePaymentType() === 'dp' ? DP_AMOUNT : TOTAL_AMOUNT;
-    }
-
-    // CRC16-CCITT implementation untuk EMVCo Standard QRIS Dinamis
-    function calculateCrc16(data) {
-        let crc = 0xFFFF;
-        for (let i = 0; i < data.length; i++) {
-            crc ^= (data.charCodeAt(i) << 8);
-            for (let j = 0; j < 8; j++) {
-                if ((crc & 0x8000) !== 0) {
-                    crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
-                } else {
-                    crc = (crc << 1) & 0xFFFF;
-                }
-            }
-        }
-        return ('0000' + crc.toString(16).toUpperCase()).slice(-4);
+        return getActivePaymentType() === 'dp' ? currentDpAmount : currentTotalAmount;
     }
 
     // Fungsi memanggil API QRIS Midtrans Kasir (server.js)
@@ -631,7 +714,7 @@
         const type = getActivePaymentType();
         const amount = getActiveAmount();
         const method = document.getElementById('paymentMethodSelect').value;
-        const formattedAmount = 'Rp ' + amount.toLocaleString('id-ID');
+        const formattedAmount = formatRupiah(amount);
 
         const bankAmtEl = document.getElementById('bankTransferAmount');
         if (bankAmtEl) bankAmtEl.textContent = formattedAmount;
@@ -664,8 +747,8 @@
             if (type === 'dp') {
                 summaryPayNowWrap.style.display = 'block';
                 summaryFullWrap.style.display = 'none';
-                document.getElementById('summaryPayNowVal').textContent = 'Rp ' + DP_AMOUNT.toLocaleString('id-ID');
-                document.getElementById('summaryRemainingVal').textContent = 'Rp ' + REMAINING_AMOUNT.toLocaleString('id-ID');
+                document.getElementById('summaryPayNowVal').textContent = formatRupiah(currentDpAmount);
+                document.getElementById('summaryRemainingVal').textContent = formatRupiah(currentRemainingAmount);
             } else {
                 summaryPayNowWrap.style.display = 'none';
                 summaryFullWrap.style.display = 'block';
@@ -725,8 +808,12 @@
     }
 
     const REGIONS_DATA = @json($regions);
-    const OLD_PROVINCE = @json(old('province', 'D.I. Yogyakarta'));
-    const OLD_CITY = @json(old('city', 'Kota Yogyakarta'));
+    const OLD_PROVINCE = @json($defaultProvince);
+    const OLD_CITY = @json($defaultCity);
+
+    function onCityChanged() {
+        recalculateShippingAndTotals();
+    }
 
     function onProvinceChanged(preserveOldCity = false) {
         const provSelect = document.getElementById('provinceSelect');
@@ -746,10 +833,14 @@
 
             if (preserveOldCity && OLD_CITY && REGIONS_DATA[selectedProv].includes(OLD_CITY)) {
                 citySelect.value = OLD_CITY;
+            } else if (REGIONS_DATA[selectedProv].length > 0) {
+                citySelect.value = REGIONS_DATA[selectedProv][0];
             }
         } else {
             citySelect.disabled = true;
         }
+
+        recalculateShippingAndTotals();
     }
 
     function initRegionDropdown() {
@@ -759,13 +850,14 @@
                 provSelect.value = OLD_PROVINCE;
             }
             onProvinceChanged(true);
+        } else {
+            recalculateShippingAndTotals();
         }
     }
 
     document.addEventListener('DOMContentLoaded', function() {
         initAccountDropdown();
         initRegionDropdown();
-        refreshPaymentUI();
     });
 </script>
 @endsection

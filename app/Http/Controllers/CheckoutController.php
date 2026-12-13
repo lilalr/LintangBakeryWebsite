@@ -7,6 +7,7 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CheckoutController extends Controller
@@ -229,6 +230,132 @@ class CheckoutController extends Controller
         ],
     ];
 
+    /**
+     * Estimasi jarak (km) dari Ciamis ke kota/kabupaten tujuan.
+     * Sesuaikan angka km di bawah ini dengan jarak rute pengiriman aktual toko Anda.
+     */
+    public const CITY_DISTANCES_KM = [
+        // Jawa Barat (contoh dekat/menengah)
+        'Kab. Ciamis' => 10,
+        'Kota Banjar' => 25,
+        'Kota Tasikmalaya' => 30,
+        'Kab. Tasikmalaya' => 35,
+        'Kab. Pangandaran' => 75,
+        'Kab. Garut' => 85,
+        'Kab. Kuningan' => 95,
+        'Kota Cirebon' => 115,
+        'Kab. Cirebon' => 115,
+        'Kab. Majalengka' => 105,
+        'Kab. Sumedang' => 110,
+        'Kota Bandung' => 125,
+        'Kab. Bandung' => 115,
+        'Kab. Bandung Barat' => 135,
+        'Kab. Subang' => 165,
+        'Kab. Indramayu' => 160,
+        'Kab. Purwakarta' => 185,
+        'Kab. Cianjur' => 180,
+        'Kab. Karawang' => 210,
+        'Kota Sukabumi' => 225,
+        'Kab. Sukabumi' => 240,
+        'Kota Bekasi' => 245,
+        'Kab. Bekasi' => 250,
+        'Kota Depok' => 260,
+        'Kota Bogor' => 275,
+        'Kab. Bogor' => 280,
+
+        // Jawa Tengah & D.I. Yogyakarta
+        'Kab. Cilacap' => 75,
+        'Kab. Banyumas (Purwokerto)' => 95,
+        'Kab. Purbalingga' => 110,
+        'Kab. Banjarnegara' => 135,
+        'Kab. Kebumen' => 130,
+        'Kab. Purworejo' => 165,
+        'Kab. Wonosobo' => 170,
+        'Kab. Temanggung' => 195,
+        'Kota Magelang' => 205,
+        'Kab. Magelang' => 205,
+        'Kab. Brebes' => 145,
+        'Kota Tegal' => 160,
+        'Kab. Tegal' => 165,
+        'Kab. Pemalang' => 185,
+        'Kota Pekalongan' => 205,
+        'Kab. Pekalongan' => 205,
+        'Kab. Batang' => 220,
+        'Kab. Kendal' => 245,
+        'Kota Semarang' => 275,
+        'Kab. Demak' => 295,
+        'Kab. Grobogan' => 315,
+        'Kota Salatiga' => 245,
+        'Kab. Boyolali' => 255,
+        'Kota Surakarta (Solo)' => 275,
+        'Kab. Sukoharjo' => 275,
+        'Kab. Karanganyar' => 290,
+        'Kab. Sragen' => 305,
+        'Kab. Wonogiri' => 265,
+        'Kab. Klaten' => 245,
+        'Kab. Kudus' => 320,
+        'Kab. Jepara' => 340,
+        'Kab. Pati' => 345,
+        'Kab. Rembang' => 360,
+        'Kab. Blora' => 360,
+
+        'Kota Yogyakarta' => 215,
+        'Kab. Bantul' => 215,
+        'Kab. Sleman' => 215,
+        'Kab. Kulon Progo' => 185,
+        'Kab. Gunungkidul' => 250,
+
+        // DKI Jakarta & Banten (contoh rentang 150 - 350 km)
+        'Kota Jakarta Timur' => 265,
+        'Kota Jakarta Selatan' => 275,
+        'Kota Jakarta Pusat' => 280,
+        'Kota Jakarta Barat' => 285,
+        'Kota Jakarta Utara' => 290,
+        'Kab. Kepulauan Seribu' => 320,
+        'Kota Tangerang' => 295,
+        'Kota Tangerang Selatan' => 290,
+        'Kab. Tangerang' => 305,
+        'Kota Serang' => 340,
+        'Kab. Serang' => 345,
+        'Kota Cilegon' => 360,
+        'Kab. Lebak' => 310,
+        'Kab. Pandeglang' => 350,
+    ];
+
+    public const DEFAULT_DISTANCE_KM = 200;
+
+    public static function shippingRatePerBal(float $distanceKm): int
+    {
+        if ($distanceKm <= 150) {
+            return 10000;
+        }
+
+        if ($distanceKm <= 350) {
+            return 15000;
+        }
+
+        // Sesuaikan jika ada tarif khusus untuk jarak > 350 km
+        return 15000;
+    }
+
+    public static function distanceForCity(string $city): float
+    {
+        return (float) (self::CITY_DISTANCES_KM[$city] ?? self::DEFAULT_DISTANCE_KM);
+    }
+
+    public static function calculateShippingCost(int $quantity, string $city): array
+    {
+        $distanceKm = self::distanceForCity($city);
+        $ratePerBal = self::shippingRatePerBal($distanceKm);
+        $shippingCost = $quantity * $ratePerBal;
+
+        return [
+            'distance_km' => $distanceKm,
+            'rate_per_bal' => $ratePerBal,
+            'shipping_cost' => $shippingCost,
+        ];
+    }
+
     public function index(Request $request): View|RedirectResponse
     {
         $cart = $this->cartProducts($request);
@@ -251,26 +378,42 @@ class CheckoutController extends Controller
         }
 
         $regions = self::REGIONS;
+        $cityDistances = self::CITY_DISTANCES_KM;
+        $defaultDistance = self::DEFAULT_DISTANCE_KM;
 
-        return view('store.checkout', compact('cart', 'regions'));
+        return view('store.checkout', compact('cart', 'regions', 'cityDistances', 'defaultDistance'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $allowedProvinces = array_keys(self::REGIONS);
+        $selectedProvince = (string) $request->input('province', '');
+        $allowedCities = self::REGIONS[$selectedProvince] ?? [];
+
         $validated = $request->validate([
             'buyer' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:1000'],
-            'city' => ['required', 'string', 'max:120'],
-            'province' => ['required', 'string', 'max:120'],
+            'province' => ['required', 'string', 'max:120', Rule::in($allowedProvinces)],
+            'city' => [
+                'required',
+                'string',
+                'max:120',
+                $allowedCities !== [] ? Rule::in($allowedCities) : function ($attribute, $value, $fail) {
+                    $fail('Pilih kota/kabupaten yang sesuai dengan provinsi.');
+                },
+            ],
             'payment_type' => ['required', 'in:full,dp'],
             'payment_method' => ['required', 'in:bank_transfer,qris'],
             'payment_proof' => ['required', 'image', 'max:5120'],
         ], [
+            'province.in' => 'Pilih provinsi yang valid.',
+            'city.in' => 'Kota/kabupaten tidak sesuai dengan provinsi yang dipilih.',
             'payment_proof.required' => 'Bukti pembayaran wajib diunggah untuk konfirmasi pesanan.',
             'payment_proof.image' => 'Bukti pembayaran harus berupa gambar (JPG, PNG, JPEG, WEBP).',
             'payment_proof.max' => 'Ukuran file bukti pembayaran maksimal 5MB.',
         ]);
+
         $cart = $this->cartProducts($request);
         if ($cart === []) {
             return redirect()->route('cart.index')->with('error', 'Keranjang masih kosong.');
@@ -290,7 +433,9 @@ class CheckoutController extends Controller
                 return redirect()->route('cart.index')->with('error', 'Minimal pemesanan online adalah 100 bal (khusus reseller). Total pesanan: '.$quantity.' bal.');
             }
         }
-        $shippingCost = $quantity * 10000;
+
+        $shipping = self::calculateShippingCost($quantity, $validated['city']);
+        $shippingCost = $shipping['shipping_cost'];
         $paymentDue = $subtotal + $shippingCost;
         $deposit = $validated['payment_type'] === 'dp' ? (int) round($subtotal * 0.65) : $paymentDue;
         $proofPath = $request->file('payment_proof')?->store('payment-proofs', 'public');
