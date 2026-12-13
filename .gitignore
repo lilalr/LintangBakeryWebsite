@@ -10,3 +10,4 @@ node_modules
 /.phpunit.result.cache
 /database/database.sqlite
 /.agents
+auth_session/
