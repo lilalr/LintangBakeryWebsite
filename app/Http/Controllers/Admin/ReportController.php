@@ -13,6 +13,10 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -34,76 +38,128 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $report = $this->reportData($request);
-        $filename = 'laporan-penjualan-detail-'.$report['startDate'].'-'.$report['endDate'].'.csv';
+        $filename = 'laporan-penjualan-detail-'.$report['startDate'].'-'.$report['endDate'].'.xlsx';
 
-        return response()->streamDownload(function () use ($report): void {
-            $output = fopen('php://output', 'w');
-            if ($output === false) {
-                throw new \RuntimeException('Tidak dapat membuka aliran ekspor laporan.');
-            }
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Laporan Penjualan');
 
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Laporan Detail Transaksi Penjualan - Lintang Bakery'], ',', '"', '\\');
-            fputcsv($output, ['Periode', $report['startDate'].' s.d. '.$report['endDate']], ',', '"', '\\');
-            fputcsv($output, ['Kanal Penjualan', match ($report['currentChannel']) {
+        // Ringkasan di bagian atas
+        $rowNum = 1;
+        $sheet->setCellValue("A{$rowNum}", 'Laporan Detail Transaksi Penjualan - Lintang Bakery');
+        $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true)->setSize(13);
+
+        $metaRows = [
+            ['Periode', $report['startDate'].' s.d. '.$report['endDate']],
+            ['Kanal Penjualan', match ($report['currentChannel']) {
                 'online' => 'Online',
                 'offline' => 'Offline',
                 default => 'Semua Kanal (Online & Offline)',
-            }], ',', '"', '\\');
-            fputcsv($output, ['Metode Pembayaran', match ($report['currentPaymentMethod']) {
+            }],
+            ['Metode Pembayaran', match ($report['currentPaymentMethod']) {
                 'cash' => 'Tunai',
                 'qris' => 'QRIS',
                 'bank_transfer' => 'Transfer',
                 default => 'Semua Metode',
-            }], ',', '"', '\\');
-            if (! empty($report['searchBuyer'])) {
-                fputcsv($output, ['Filter Nama Pelanggan', $report['searchBuyer']], ',', '"', '\\');
+            }],
+        ];
+
+        if (! empty($report['searchBuyer'])) {
+            $metaRows[] = ['Filter Nama Pelanggan', $report['searchBuyer']];
+        }
+
+        $metaRows[] = ['Total Transaksi', count($report['transactionDetails'])];
+        $metaRows[] = ['Total Penjualan (Kotor)', (float) $report['totalRevenue']];
+
+        foreach ($metaRows as $meta) {
+            $rowNum++;
+            $sheet->setCellValue("A{$rowNum}", $meta[0]);
+            $sheet->setCellValue("B{$rowNum}", $meta[1]);
+            $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true);
+        }
+
+        // Jarak 1 baris kosong lalu header tabel
+        $rowNum += 2;
+        $headerRow = $rowNum;
+
+        $headings = [
+            'No',
+            'Tanggal & Waktu',
+            'No. Transaksi / Kode',
+            'Kanal',
+            'Nama Pelanggan',
+            'Kontak / Telp',
+            'Daftar Item Kue',
+            'Total Qty (bal)',
+            'Metode Pembayaran',
+            'Status',
+            'Total Penjualan (Rp)',
+        ];
+
+        $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+        foreach ($headings as $i => $heading) {
+            $sheet->setCellValue($colLetters[$i].$headerRow, $heading);
+        }
+
+        // Styling header tabel
+        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'F5ECE1'],
+            ],
+            'alignment' => [
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+
+        // Isi baris transaksi
+        foreach ($report['transactionDetails'] as $idx => $row) {
+            $rowNum++;
+            $itemStrings = [];
+            $totalQty = 0;
+
+            foreach ($row['items'] as $item) {
+                $qty = (int) $item['quantity'];
+                $totalQty += $qty;
+                $itemStrings[] = $item['name'].' ('.$qty.' bal @ Rp '.number_format((float) $item['unit_price'], 0, ',', '.').')';
             }
-            fputcsv($output, ['Total Transaksi', (string) count($report['transactionDetails'])], ',', '"', '\\');
-            fputcsv($output, ['Total Penjualan (Kotor)', number_format($report['totalRevenue'], 2, '.', '')], ',', '"', '\\');
-            fputcsv($output, [], ',', '"', '\\');
 
-            fputcsv($output, [
-                'No',
-                'Tanggal & Waktu',
-                'No. Transaksi / Kode',
-                'Kanal',
-                'Nama Pelanggan',
-                'Kontak / Telp',
-                'Daftar Item Kue',
-                'Total Qty (bal)',
-                'Metode Pembayaran',
-                'Status',
-                'Total Penjualan (Rp)',
-            ], ',', '"', '\\');
+            $values = [
+                $idx + 1,
+                $row['date_formatted'],
+                $row['code'],
+                $row['source'],
+                $row['buyer'],
+                $row['phone'] ?? '-',
+                implode('; ', $itemStrings),
+                $totalQty,
+                $row['payment_method'],
+                $row['status'],
+                (float) $row['total_revenue'],
+            ];
 
-            foreach ($report['transactionDetails'] as $idx => $row) {
-                $itemStrings = [];
-                $totalQty = 0;
-                foreach ($row['items'] as $item) {
-                    $qty = (int) $item['quantity'];
-                    $totalQty += $qty;
-                    $itemStrings[] = $item['name'].' ('.$qty.' bal @ Rp '.number_format($item['unit_price'], 0, ',', '.').')';
-                }
-                $itemListStr = implode('; ', $itemStrings);
-
-                fputcsv($output, [
-                    $idx + 1,
-                    $row['date_formatted'],
-                    $row['code'],
-                    $row['source'],
-                    $row['buyer'],
-                    $row['phone'] ?? '-',
-                    $itemListStr,
-                    $totalQty,
-                    $row['payment_method'],
-                    $row['status'],
-                    number_format($row['total_revenue'], 2, '.', ''),
-                ], ',', '"', '\\');
+            foreach ($values as $i => $val) {
+                $sheet->setCellValue($colLetters[$i].$rowNum, $val);
             }
 
-            fclose($output);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+            // Format angka ribuan untuk Qty dan Total Penjualan
+            $sheet->getStyle("H{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet->getStyle("K{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
+        }
+
+        // Auto-fit lebar kolom A sampai K
+        foreach ($colLetters as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer): void {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**
