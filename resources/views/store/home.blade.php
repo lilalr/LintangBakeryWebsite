@@ -665,7 +665,7 @@
             </div>
 
             <a
-                href="https://maps.google.com/?q=Jl.+Jend.+Sudirman+No.38,+Ciamis,+Kec.+Ciamis,+Kabupaten+Ciamis,+Jawa+Barat+46211"
+                href="https://maps.app.goo.gl/S22ZE5SZqFpFGx8ZA"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="lb-map-button"
