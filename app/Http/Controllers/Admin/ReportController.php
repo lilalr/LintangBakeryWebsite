@@ -38,30 +38,25 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $report = $this->reportData($request);
-        $filename = 'laporan-penjualan-detail-'.$report['startDate'].'-'.$report['endDate'].'.xlsx';
+        $baseFilename = 'laporan-penjualan-detail-'.$report['startDate'].'-'.$report['endDate'];
 
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Laporan Penjualan');
+        $channelLabel = match ($report['currentChannel']) {
+            'online' => 'Online',
+            'offline' => 'Offline',
+            default => 'Semua Kanal (Online & Offline)',
+        };
 
-        // Ringkasan di bagian atas
-        $rowNum = 1;
-        $sheet->setCellValue("A{$rowNum}", 'Laporan Detail Transaksi Penjualan - Lintang Bakery');
-        $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true)->setSize(13);
+        $paymentMethodLabel = match ($report['currentPaymentMethod']) {
+            'cash' => 'Tunai',
+            'qris' => 'QRIS',
+            'bank_transfer' => 'Transfer',
+            default => 'Semua Metode',
+        };
 
         $metaRows = [
             ['Periode', $report['startDate'].' s.d. '.$report['endDate']],
-            ['Kanal Penjualan', match ($report['currentChannel']) {
-                'online' => 'Online',
-                'offline' => 'Offline',
-                default => 'Semua Kanal (Online & Offline)',
-            }],
-            ['Metode Pembayaran', match ($report['currentPaymentMethod']) {
-                'cash' => 'Tunai',
-                'qris' => 'QRIS',
-                'bank_transfer' => 'Transfer',
-                default => 'Semua Metode',
-            }],
+            ['Kanal Penjualan', $channelLabel],
+            ['Metode Pembayaran', $paymentMethodLabel],
         ];
 
         if (! empty($report['searchBuyer'])) {
@@ -70,17 +65,6 @@ class ReportController extends Controller
 
         $metaRows[] = ['Total Transaksi', count($report['transactionDetails'])];
         $metaRows[] = ['Total Penjualan (Kotor)', (float) $report['totalRevenue']];
-
-        foreach ($metaRows as $meta) {
-            $rowNum++;
-            $sheet->setCellValue("A{$rowNum}", $meta[0]);
-            $sheet->setCellValue("B{$rowNum}", $meta[1]);
-            $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true);
-        }
-
-        // Jarak 1 baris kosong lalu header tabel
-        $rowNum += 2;
-        $headerRow = $rowNum;
 
         $headings = [
             'No',
@@ -96,26 +80,8 @@ class ReportController extends Controller
             'Total Penjualan (Rp)',
         ];
 
-        $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
-        foreach ($headings as $i => $heading) {
-            $sheet->setCellValue($colLetters[$i].$headerRow, $heading);
-        }
-
-        // Styling header tabel
-        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
-            'font' => ['bold' => true],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => 'F5ECE1'],
-            ],
-            'alignment' => [
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
-        ]);
-
-        // Isi baris transaksi
+        $tableRows = [];
         foreach ($report['transactionDetails'] as $idx => $row) {
-            $rowNum++;
             $itemStrings = [];
             $totalQty = 0;
 
@@ -125,7 +91,7 @@ class ReportController extends Controller
                 $itemStrings[] = $item['name'].' ('.$qty.' bal @ Rp '.number_format((float) $item['unit_price'], 0, ',', '.').')';
             }
 
-            $values = [
+            $tableRows[] = [
                 $idx + 1,
                 $row['date_formatted'],
                 $row['code'],
@@ -138,27 +104,96 @@ class ReportController extends Controller
                 $row['status'],
                 (float) $row['total_revenue'],
             ];
+        }
 
-            foreach ($values as $i => $val) {
-                $sheet->setCellValue($colLetters[$i].$rowNum, $val);
+        // Gunakan XLSX jika PhpSpreadsheet sudah terpasang
+        if (class_exists(Spreadsheet::class) && class_exists(Xlsx::class)) {
+            $filename = $baseFilename.'.xlsx';
+
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Laporan Penjualan');
+
+            $rowNum = 1;
+            $sheet->setCellValue("A{$rowNum}", 'Laporan Detail Transaksi Penjualan - Lintang Bakery');
+            $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true)->setSize(13);
+
+            foreach ($metaRows as $meta) {
+                $rowNum++;
+                $sheet->setCellValue("A{$rowNum}", $meta[0]);
+                $sheet->setCellValue("B{$rowNum}", $meta[1]);
+                $sheet->getStyle("A{$rowNum}")->getFont()->setBold(true);
             }
 
-            // Format angka ribuan untuk Qty dan Total Penjualan
-            $sheet->getStyle("H{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
-            $sheet->getStyle("K{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
+            $rowNum += 2;
+            $headerRow = $rowNum;
+
+            $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+            foreach ($headings as $i => $heading) {
+                $sheet->setCellValue($colLetters[$i].$headerRow, $heading);
+            }
+
+            $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'F5ECE1'],
+                ],
+                'alignment' => [
+                    'vertical' => Alignment::VERTICAL_CENTER,
+                ],
+            ]);
+
+            foreach ($tableRows as $values) {
+                $rowNum++;
+                foreach ($values as $i => $val) {
+                    $sheet->setCellValue($colLetters[$i].$rowNum, $val);
+                }
+
+                $sheet->getStyle("H{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->getStyle("K{$rowNum}")->getNumberFormat()->setFormatCode('#,##0');
+            }
+
+            foreach ($colLetters as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            $writer = new Xlsx($spreadsheet);
+
+            return response()->streamDownload(function () use ($writer): void {
+                $writer->save('php://output');
+            }, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]);
         }
 
-        // Auto-fit lebar kolom A sampai K
-        foreach ($colLetters as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
-        }
+        // Fallback CSV (ramah Excel) jika PhpSpreadsheet belum terinstal
+        $filename = $baseFilename.'.csv';
 
-        $writer = new Xlsx($spreadsheet);
+        return response()->streamDownload(function () use ($metaRows, $headings, $tableRows): void {
+            $output = fopen('php://output', 'w');
+            if ($output === false) {
+                return;
+            }
 
-        return response()->streamDownload(function () use ($writer): void {
-            $writer->save('php://output');
+            // UTF-8 BOM agar Excel langsung mengenali encoding karakter & pemisah titik koma
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['Laporan Detail Transaksi Penjualan - Lintang Bakery'], ';');
+
+            foreach ($metaRows as $meta) {
+                fputcsv($output, $meta, ';');
+            }
+
+            fputcsv($output, [], ';');
+            fputcsv($output, $headings, ';');
+
+            foreach ($tableRows as $values) {
+                fputcsv($output, $values, ';');
+            }
+
+            fclose($output);
         }, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 
