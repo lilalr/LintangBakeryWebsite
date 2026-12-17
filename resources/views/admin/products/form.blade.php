@@ -76,8 +76,16 @@
         </label>
 
         <label>
-            Harga jual per bal (Rp)
-            <input type="number" name="price_per_bal" min="1" value="{{ old('price_per_bal', $product->price_per_bal) }}" placeholder="Contoh: 95000" required>
+            Harga jual per bal (Rp) — 1 bal = 3 kg
+            <input type="number" id="pricePerBalInput" name="price_per_bal" min="1" value="{{ old('price_per_bal', $product->price_per_bal) }}" placeholder="Contoh: 95000" required>
+        </label>
+
+        <label>
+            Harga jual per kg (Rp) — opsional, dipakai jika beli 1–2 kg
+            <input type="number" id="pricePerKgInput" name="price_per_kg" min="1" value="{{ old('price_per_kg', $product->price_per_kg) }}" placeholder="Contoh: 32000 (kosongkan = otomatis dibagi 3)">
+            <small style="display: block; margin-top: 4px; color: #6b7280;">
+                Jika pembeli membeli <strong>3 kg</strong> (atau kelipatannya), total otomatis mengikuti <strong>harga per bal</strong>.
+            </small>
         </label>
 
         <label>

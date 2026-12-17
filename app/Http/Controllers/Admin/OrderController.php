@@ -131,32 +131,8 @@ class OrderController extends Controller
         $previousStatus = $order->status;
 
         DB::transaction(function () use ($order, $validated): void {
-            $shippedStatuses = ['Sedang Dikirim', 'Sudah Sampai', 'Selesai/Lunas'];
-            if (in_array($validated['status'], $shippedStatuses, true) && ! $order->stock_deducted) {
-                foreach ($order->items as $item) {
-                    if ($item->product_id) {
-                        $product = Product::find($item->product_id);
-                        if ($product) {
-                            $product->decrement('stock', $item->quantity);
-                            StockMutation::create([
-                                'product_id' => $product->id,
-                                'user_id' => auth()->id(),
-                                'admin_name' => auth()->user()?->name ?? 'Admin',
-                                'type' => 'out',
-                                'quantity' => $item->quantity,
-                                'balance' => $product->fresh()->stock,
-                                'reason' => 'Penjualan online',
-                                'reference_number' => $order->code,
-                                'mutation_date' => now()->toDateString(),
-                                'notes' => 'Pesanan online dikirim ke '.$order->buyer.' ('.$order->city.') via '.($validated['courier_name'] ?? 'Ekspedisi'),
-                            ]);
-                        }
-                    }
-                }
-                $order->stock_deducted = true;
-            }
 
-            if (isset($validated['courier_name'])) {
+if (isset($validated['courier_name'])) {
                 $order->courier_name = $validated['courier_name'];
             }
             if (isset($validated['tracking_number'])) {
@@ -180,13 +156,9 @@ class OrderController extends Controller
         $order->refresh();
 
         if ($previousStatus !== $order->status) {
-           $order->refresh();
-
-        if ($previousStatus !== $order->status) {
             $whatsApp->sendOrderStatus($order, $order->status);
-            }
-
-            return back()->with('success', 'Data & status pesanan '.$order->code.' berhasil diperbarui.');
         }
+
+        return back()->with('success', 'Data & status pesanan '.$order->code.' berhasil diperbarui.');
     }
 }

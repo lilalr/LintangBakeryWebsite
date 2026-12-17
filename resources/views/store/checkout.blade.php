@@ -379,7 +379,7 @@
         {{-- Dropdown Pilihan Metode Pembayaran --}}
         <label for="paymentMethodSelect">Metode pembayaran
             <select name="payment_method" id="paymentMethodSelect" required onchange="refreshPaymentUI()">
-                <option value="bank_transfer" @selected($defaultMethod === 'bank_transfer')>Transfer Bank (BCA, BRI, Mandiri)</option>
+                <option value="bank_transfer" @selected($defaultMethod === 'bank_transfer')>Transfer Bank (BCA)</option>
                 <option value="qris" @selected($defaultMethod === 'qris')>QRIS (Semua Bank & E-Wallet - Otomatis Dinamis)</option>
             </select>
         </label>
@@ -403,7 +403,7 @@
                 </div>
 
                 <p style="font-size: 12px; color: var(--muted); margin: 10px 0 12px; line-height: 1.5;">
-                    Silakan transfer tepat sesuai nominal ke salah satu rekening resmi di bawah ini:
+                    Silakan transfer tepat sesuai nominal ke rekening resmi di bawah ini:
                 </p>
 
                 <div class="bank-accounts-list">
@@ -411,33 +411,9 @@
                         <div class="bank-badge bank-bca">BCA</div>
                         <div class="bank-info">
                             <span class="bank-acc-num">138-047-9288</span>
-                            <span class="bank-acc-name">a.n. PT Lintang Bakery Nusantara</span>
+                            <span class="bank-acc-name">a.n. Hendra Widarta</span>
                         </div>
                         <button type="button" class="btn-copy-account" onclick="copyText('1380479288', this)">
-                            <svg style="width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2.5;" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            <span>Salin No. Rek</span>
-                        </button>
-                    </div>
-
-                    <div class="bank-account-item">
-                        <div class="bank-badge bank-bri">BRI</div>
-                        <div class="bank-info">
-                            <span class="bank-acc-num">1234-5678-9012-3456</span>
-                            <span class="bank-acc-name">a.n. PT Lintang Bakery Nusantara</span>
-                        </div>
-                        <button type="button" class="btn-copy-account" onclick="copyText('1234567890123456', this)">
-                            <svg style="width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2.5;" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            <span>Salin No. Rek</span>
-                        </button>
-                    </div>
-
-                    <div class="bank-account-item">
-                        <div class="bank-badge bank-mandiri">MANDIRI</div>
-                        <div class="bank-info">
-                            <span class="bank-acc-num">137-00-1234567-8</span>
-                            <span class="bank-acc-name">a.n. PT Lintang Bakery Nusantara</span>
-                        </div>
-                        <button type="button" class="btn-copy-account" onclick="copyText('1370012345678', this)">
                             <svg style="width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2.5;" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                             <span>Salin No. Rek</span>
                         </button>
@@ -677,7 +653,7 @@
         if (img) img.style.opacity = '0.3';
 
         try {
-            const response = await fetch('http://localhost:3000/api/generate_qris', {
+            const response = await fetch('/api/generate_qris', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

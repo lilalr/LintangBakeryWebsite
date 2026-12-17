@@ -12,6 +12,7 @@ class Product extends Model
         'name',
         'description',
         'price_per_bal',
+        'price_per_kg',
         'cost_price',
         'image',
         'category',
@@ -24,6 +25,7 @@ class Product extends Model
     {
         return [
             'price_per_bal' => 'integer',
+            'price_per_kg' => 'integer',
             'cost_price' => 'decimal:2',
             'stock' => 'integer',
             'min_stock' => 'integer',
@@ -57,7 +59,7 @@ class Product extends Model
             return 'Habis';
         }
 
-        if ($this->stock <= $this->min_stock) {
+        if ($this->stock <= 10) {
             return 'Menipis';
         }
 
@@ -87,5 +89,14 @@ class Product extends Model
         return file_exists(public_path('storage/' . $img))
             ? asset('storage/' . $img)
             : asset(ltrim($img, '/'));
+    }
+
+    public function effectivePricePerKg(): int
+    {
+        if ($this->price_per_kg !== null && $this->price_per_kg > 0) {
+            return (int) $this->price_per_kg;
+        }
+
+        return (int) round($this->price_per_bal / 3);
     }
 }

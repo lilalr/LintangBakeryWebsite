@@ -45,7 +45,7 @@
             <thead>
                 <tr>
                     <th style="width: 55%;">Produk</th>
-                    <th style="width: 25%;">Harga Jual / bal</th>
+                    <th style="width: 25%;">Harga Jual (Bal &amp; Kg)</th>
                     <th style="width: 20%;">Aksi</th>
                 </tr>
             </thead>
@@ -62,7 +62,9 @@
                         </div>
                     </td>
                     <td>
-                        <strong style="color: var(--brown); font-size: 14px;">Rp {{ number_format($product->price_per_bal, 0, ',', '.') }}</strong>
+                        @php $pricePerKg = $product->effectivePricePerKg(); @endphp
+                        <strong style="color: var(--brown); font-size: 14px; display: block;">Rp {{ number_format($product->price_per_bal, 0, ',', '.') }} / bal</strong>
+                        <small style="color: var(--muted); font-size: 12px;">Rp {{ number_format($pricePerKg, 0, ',', '.') }} / kg (1 bal = 3 kg)</small>
                     </td>
                     <td>
                         <div class="action-row">

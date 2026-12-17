@@ -13,6 +13,8 @@ use Illuminate\View\View;
 
 class OfflineTransactionController extends Controller
 {
+    public const KG_PER_BAL = 3;
+
     public function index(): View
     {
         $products = Product::whereIn('sales_channel', ['offline', 'both'])->orderBy('name')->get();
@@ -30,14 +32,17 @@ class OfflineTransactionController extends Controller
             'items' => ['nullable', 'array', 'min:1'],
             'items.*.product_id' => ['required_with:items', 'exists:products,id'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:10000'],
+            'items.*.unit' => ['nullable', 'in:bal,kg'],
             'product_id' => ['required_without:items', 'nullable', 'exists:products,id'],
             'quantity' => ['required_without:items', 'nullable', 'integer', 'min:1', 'max:10000'],
+            'unit' => ['nullable', 'in:bal,kg'],
         ]);
 
         $rawItems = $validated['items'] ?? [
             [
                 'product_id' => $validated['product_id'],
                 'quantity' => $validated['quantity'],
+                'unit' => $validated['unit'] ?? 'bal',
             ],
         ];
 
@@ -45,15 +50,30 @@ class OfflineTransactionController extends Controller
             $total = 0;
             $totalHpp = 0.0;
             $itemRows = [];
+            $requiredBalByProduct = [];
 
             foreach ($rawItems as $raw) {
                 $product = Product::query()->lockForUpdate()->findOrFail($raw['product_id']);
                 abort_unless(in_array($product->sales_channel, ['offline', 'both'], true), 422, 'Produk '.$product->name.' tidak tersedia untuk transaksi offline.');
-                abort_if($product->stock < $raw['quantity'], 422, 'Stok produk '.$product->name.' tidak mencukupi (sisa: '.$product->stock.').');
 
+                $unit = ($raw['unit'] ?? 'bal') === 'kg' ? 'kg' : 'bal';
                 $qty = (int) $raw['quantity'];
-                $subtotal = $product->price_per_bal * $qty;
-                $hpp = (float) $product->cost_price * $qty;
+
+                if ($unit === 'kg') {
+                    $pricePerKg = $product->effectivePricePerKg();
+                    $fullBals = intdiv($qty, self::KG_PER_BAL);
+                    $remKg = $qty % self::KG_PER_BAL;
+                    $subtotal = ($fullBals * (int) $product->price_per_bal) + ($remKg * $pricePerKg);
+                    $unitPrice = $qty > 0 ? (int) round($subtotal / $qty) : $pricePerKg;
+                    $costPerUnit = (float) $product->cost_price / self::KG_PER_BAL;
+                    $requiredBalByProduct[$product->id] = ($requiredBalByProduct[$product->id] ?? 0) + ($qty / self::KG_PER_BAL);
+                } else {
+                    $unitPrice = (int) $product->price_per_bal;
+                    $costPerUnit = (float) $product->cost_price;
+                    $requiredBalByProduct[$product->id] = ($requiredBalByProduct[$product->id] ?? 0) + $qty;
+                    $subtotal = $unitPrice * $qty;
+                }
+                $hpp = $costPerUnit * $qty;
 
                 $total += $subtotal;
                 $totalHpp += $hpp;
@@ -61,10 +81,19 @@ class OfflineTransactionController extends Controller
                 $itemRows[] = [
                     'product' => $product,
                     'quantity' => $qty,
-                    'unit_price' => $product->price_per_bal,
+                    'unit' => $unit,
+                    'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
-                    'cost_price' => $product->cost_price,
+                    'cost_price' => $costPerUnit,
                 ];
+            }
+
+            $stockDeductionByProduct = [];
+            foreach ($requiredBalByProduct as $productId => $balFloat) {
+                $balToDeduct = (int) ceil($balFloat - 1e-9);
+                $product = Product::query()->lockForUpdate()->findOrFail($productId);
+                abort_if($product->stock < $balToDeduct, 422, 'Stok produk '.$product->name.' tidak mencukupi (sisa: '.$product->stock.' bal, dibutuhkan: '.$balToDeduct.' bal).');
+                $stockDeductionByProduct[$productId] = $balToDeduct;
             }
 
             $buyerName = ! empty(trim($validated['buyer_name'] ?? '')) ? trim($validated['buyer_name']) : '-';
@@ -81,24 +110,31 @@ class OfflineTransactionController extends Controller
 
             foreach ($itemRows as $row) {
                 $product = $row['product'];
+                $unitLabel = $row['unit'] === 'kg' ? 'kg' : 'bal';
                 $transaction->items()->create([
                     'product_id' => $product->id,
-                    'name' => $product->name,
+                    'name' => $product->name.' ('.$unitLabel.')',
                     'quantity' => $row['quantity'],
                     'unit_price' => $row['unit_price'],
                     'subtotal' => $row['subtotal'],
                     'harga_modal_at_purchase' => $row['cost_price'],
                     'harga_jual_at_purchase' => $row['unit_price'],
                 ]);
+            }
 
-                $product->decrement('stock', $row['quantity']);
+            foreach ($stockDeductionByProduct as $productId => $balToDeduct) {
+                if ($balToDeduct <= 0) {
+                    continue;
+                }
+                $product = Product::query()->lockForUpdate()->findOrFail($productId);
+                $product->decrement('stock', $balToDeduct);
 
                 StockMutation::create([
                     'product_id' => $product->id,
                     'user_id' => auth()->id(),
                     'admin_name' => auth()->user()?->name ?? 'Kasir',
                     'type' => 'out',
-                    'quantity' => $row['quantity'],
+                    'quantity' => $balToDeduct,
                     'balance' => $product->fresh()->stock,
                     'reason' => 'Penjualan offline',
                     'reference_number' => 'TRX-'.str_pad($transaction->id, 4, '0', STR_PAD_LEFT),
@@ -127,34 +163,5 @@ class OfflineTransactionController extends Controller
         $transaction->load('items.product');
 
         return view('admin.transactions.receipt', compact('transaction'));
-    }
-
-    public function destroy(OfflineTransaction $transaction): RedirectResponse
-    {
-        DB::transaction(function () use ($transaction): void {
-            foreach ($transaction->items as $item) {
-                if ($item->product_id) {
-                    $product = Product::find($item->product_id);
-                    if ($product) {
-                        $product->increment('stock', $item->quantity);
-                        StockMutation::create([
-                            'product_id' => $product->id,
-                            'user_id' => auth()->id(),
-                            'admin_name' => auth()->user()?->name ?? 'Admin',
-                            'type' => 'in',
-                            'quantity' => $item->quantity,
-                            'balance' => $product->fresh()->stock,
-                            'reason' => 'Pembatalan (Void) kasir',
-                            'reference_number' => 'VOID-TRX-'.str_pad($transaction->id, 4, '0', STR_PAD_LEFT),
-                            'mutation_date' => now()->toDateString(),
-                            'notes' => 'Pembatalan transaksi #'.$transaction->id.($transaction->buyer_name && $transaction->buyer_name !== '-' ? ' ('.$transaction->buyer_name.')' : ''),
-                        ]);
-                    }
-                }
-            }
-            $transaction->delete();
-        });
-
-        return back()->with('success', 'Transaksi dibatalkan (void) dan stok telah dikembalikan.');
     }
 }

@@ -42,10 +42,6 @@
     <div class="product-card-body lb-product-body">
 
         <div class="lb-product-meta">
-            <span class="lb-minimum-order">
-                Min. Mix 50 Bal
-            </span>
-
             <span class="lb-product-type">
                 Grosir Reseller
             </span>

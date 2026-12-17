@@ -134,11 +134,12 @@
 
                     <h4 style="margin:0 0 8px; color:var(--brown-dark);">Petunjuk Pembayaran Sisa Pelunasan</h4>
                     <p style="font-size:12.5px; color:#5c4b40; margin:0 0 14px; line-height:1.6;">
-                        Silakan transfer sisa pelunasan sebesar <b>Rp {{ number_format($order->remaining, 0, ',', '.') }}</b> ke salah satu rekening resmi Lintang Bakery di bawah ini, lalu unggah struk/bukti transfer Anda:
+                        Silakan transfer sisa pelunasan sebesar <b>Rp {{ number_format($order->remaining, 0, ',', '.') }}</b> ke rekening resmi Lintang Bakery di bawah ini, lalu unggah struk/bukti transfer Anda:
                     </p>
 
                     <div class="bank-accounts-compact">
-                        <div class="bank-pill"><strong>BCA:</strong> 8830-123-456 a.n. Lintang Bakery</div>
+                        <div class="bank-pill"><strong>BCA:</strong> 138-047-9288 a.n. Hendra Widarta</div>
+                    </div>
                         <div class="bank-pill"><strong>BRI:</strong> 0123-01-000456-50-1 a.n. Lintang Bakery</div>
                         <div class="bank-pill"><strong>Mandiri:</strong> 137-00-1234567-8 a.n. Lintang Bakery</div>
                     </div>

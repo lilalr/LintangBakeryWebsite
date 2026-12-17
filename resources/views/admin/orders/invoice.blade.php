@@ -268,9 +268,7 @@
 
     <div class="bank-info">
         <strong>Pembayaran Rekening Resmi Lintang Bakery:</strong><br>
-        • BCA: <b>8830-123-456</b> a.n. Lintang Bakery<br>
-        • BRI: <b>0123-01-000456-50-1</b> a.n. Lintang Bakery<br>
-        • Mandiri: <b>137-00-1234567-8</b> a.n. Lintang Bakery
+- BCA: <b>138-047-9288</b> a.n. Hendra Widarta
     </div>
 
     <div class="signatures">

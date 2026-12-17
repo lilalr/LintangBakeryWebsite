@@ -70,6 +70,7 @@ class ProductController extends Controller
             'category' => ['nullable', 'string', 'max:100'],
             'description' => ['required', 'string', 'max:3000'],
             'price_per_bal' => ['required', 'integer', 'min:1'],
+            'price_per_kg' => ['nullable', 'integer', 'min:1'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'sales_channel' => ['nullable', 'in:online,offline,both'],
@@ -80,6 +81,7 @@ class ProductController extends Controller
             'description.required' => 'Deskripsi produk wajib diisi.',
             'price_per_bal.required' => 'Harga jual per bal wajib diisi.',
             'price_per_bal.min' => 'Harga jual per bal minimal Rp 1.',
+            'price_per_kg.min' => 'Harga jual per kg minimal Rp 1.',
             'cost_price.min' => 'Harga modal minimal 0.',
             'image.image' => 'File foto produk harus berupa gambar.',
             'image.mimes' => 'Format foto produk harus JPG, JPEG, PNG, atau WEBP.',
@@ -102,6 +104,7 @@ class ProductController extends Controller
 
         $data['category'] = $data['category'] ?: 'Kue Kering';
         $data['sales_channel'] = $data['sales_channel'] ?: 'both';
+        $data['price_per_kg'] = $request->filled('price_per_kg') ? (int) $request->input('price_per_kg') : null;
         $data['cost_price'] = $data['cost_price'] ?? 0;
         $data['stock'] = $data['stock'] ?? ($product?->stock ?? 0);
         $data['min_stock'] = $data['min_stock'] ?? ($product?->min_stock ?? 10);

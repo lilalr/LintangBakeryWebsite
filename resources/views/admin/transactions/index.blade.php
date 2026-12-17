@@ -50,17 +50,19 @@
                     <div class="pos-product-card" 
                          data-id="{{ $p->id }}" 
                          data-name="{{ $p->name }}" 
-                         data-price="{{ $p->price_per_bal }}" 
+                         data-price="{{ $p->price_per_bal }}"
+                         data-price-kg="{{ $p->effectivePricePerKg() }}" 
                          data-stock="{{ $p->stock }}" 
                          data-category="{{ $p->category }}">
                         <img src="{{ $resolvePosImage($p->image) }}" 
                              alt="{{ $p->name }}" class="pos-product-img">
                         <div class="pos-product-info">
                             <span class="pos-product-name">{{ $p->name }}</span>
+                            @php $kgPrice = $p->effectivePricePerKg(); @endphp
                             <span class="pos-product-stock {{ $p->stock <= 0 ? 'out' : '' }}">
-                                {{ $p->stock > 0 ? 'Stok: '.$p->stock.' bal' : 'Stok Habis' }}
+                                {{ $p->stock > 0 ? 'Stok: '.$p->stock.' bal ('.($p->stock * 3).' kg)' : 'Stok Habis' }}
                             </span>
-                            <span class="pos-product-price">Rp {{ number_format($p->price_per_bal, 0, ',', '.') }}</span>
+                            <span class="pos-product-price">Rp {{ number_format($p->price_per_bal, 0, ',', '.') }}/bal · Rp {{ number_format($kgPrice, 0, ',', '.') }}/kg</span>
                         </div>
                         <button type="button" class="pos-add-btn" {{ $p->stock <= 0 ? 'disabled' : '' }}>
                             {{ $p->stock > 0 ? '+ Tambah' : 'Habis' }}
@@ -314,21 +316,61 @@ document.addEventListener('DOMContentLoaded', function() {
             const id = parseInt(this.dataset.id, 10);
             const name = this.dataset.name;
             const price = parseInt(this.dataset.price, 10);
+            const priceKg = parseInt(this.dataset.priceKg, 10) || Math.round(price / 3);
 
-            addToCart(id, name, price, stock);
+            addToCart(id, name, price, priceKg, stock);
         });
     });
 
-    function addToCart(id, name, price, stock) {
-        const existing = cart.find(item => item.id === id);
+    const KG_PER_BAL = 3;
+
+    function getUnitPrice(item) {
+        return item.unit === 'kg' ? (item.priceKg || Math.round(item.price / KG_PER_BAL)) : item.price;
+    }
+
+    function getItemSubtotal(item) {
+        if (item.unit === 'kg') {
+            const fullBals = Math.floor(item.qty / KG_PER_BAL);
+            const remKg = item.qty % KG_PER_BAL;
+            const kgPrice = item.priceKg || Math.round(item.price / KG_PER_BAL);
+            return (fullBals * item.price) + (remKg * kgPrice);
+        }
+        return item.price * item.qty;
+    }
+
+    function getNeededBalByProduct() {
+        const map = {};
+        cart.forEach(item => {
+            const balEq = item.unit === 'kg' ? (item.qty / KG_PER_BAL) : item.qty;
+            map[item.id] = (map[item.id] || 0) + balEq;
+        });
+        const rounded = {};
+        Object.keys(map).forEach(pid => {
+            rounded[pid] = Math.ceil(map[pid] - 1e-9);
+        });
+        return rounded;
+    }
+
+    function canAddOrIncrement(productId, stock, extraBal) {
+        const current = getNeededBalByProduct();
+        const usedWithoutCurrent = current[productId] || 0;
+        return (usedWithoutCurrent + extraBal) <= stock;
+    }
+
+    function addToCart(id, name, price, priceKg, stock) {
+        const existing = cart.find(item => item.id === id && item.unit === 'bal');
         if (existing) {
-            if (existing.qty < stock) {
+            if (canAddOrIncrement(id, stock, 1)) {
                 existing.qty++;
             } else {
                 alert('Stok tidak mencukupi! Maksimal ' + stock + ' bal.');
             }
         } else {
-            cart.push({ id, name, price, stock, qty: 1 });
+            if (!canAddOrIncrement(id, stock, 1)) {
+                alert('Stok tidak mencukupi! Maksimal ' + stock + ' bal.');
+                return;
+            }
+            cart.push({ id, name, price, priceKg, stock, unit: 'bal', qty: 1 });
         }
         renderCart();
     }
@@ -355,9 +397,12 @@ document.addEventListener('DOMContentLoaded', function() {
         let html = '';
 
         cart.forEach((item, index) => {
-            const itemSubtotal = item.price * item.qty;
+            const unitPrice = getUnitPrice(item);
+            const itemSubtotal = getItemSubtotal(item);
             total += itemSubtotal;
             totalItems += item.qty;
+            const unitLabel = item.unit === 'kg' ? 'kg' : 'bal';
+            const balNote = item.unit === 'kg' ? ` (${Math.ceil(item.qty / KG_PER_BAL)} bal)` : '';
 
             html += `
                 <div class="pos-cart-item">
@@ -366,7 +411,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     </button>
                     <div class="pos-item-details">
                         <span class="pos-item-name">${item.name}</span>
-                        <span class="pos-item-sub">Rp ${item.price.toLocaleString('id-ID')} &times; ${item.qty} = <strong>Rp ${itemSubtotal.toLocaleString('id-ID')}</strong></span>
+                        <span class="pos-item-sub">Rp ${unitPrice.toLocaleString('id-ID')}/${unitLabel} &times; ${item.qty} ${unitLabel}${balNote} = <strong>Rp ${itemSubtotal.toLocaleString('id-ID')}</strong></span>
+                        <div style="margin-top: 4px; display: inline-flex; gap: 4px;">
+                            <button type="button" onclick="changeUnit(${index}, 'bal')" style="font-size: 11px; padding: 2px 7px; border-radius: 5px; border: 1px solid #d7c1ad; cursor: pointer; background: ${item.unit === 'bal' ? '#78350f' : '#fff'}; color: ${item.unit === 'bal' ? '#fff' : '#3e2723'};">Bal</button>
+                            <button type="button" onclick="changeUnit(${index}, 'kg')" style="font-size: 11px; padding: 2px 7px; border-radius: 5px; border: 1px solid #d7c1ad; cursor: pointer; background: ${item.unit === 'kg' ? '#78350f' : '#fff'}; color: ${item.unit === 'kg' ? '#fff' : '#3e2723'};">Kg (3kg=1bal)</button>
+                        </div>
                     </div>
                     <div class="pos-stepper">
                         <button type="button" class="pos-step-btn" onclick="changeQty(${index}, -1)">-</button>
@@ -395,10 +444,36 @@ document.addEventListener('DOMContentLoaded', function() {
         const newQty = item.qty + delta;
         if (newQty <= 0) {
             cart.splice(index, 1);
-        } else if (newQty > item.stock) {
+            renderCart();
+            return;
+        }
+        const currentBalEq = item.unit === 'kg' ? (item.qty / KG_PER_BAL) : item.qty;
+        const newBalEq = item.unit === 'kg' ? (newQty / KG_PER_BAL) : newQty;
+        const neededMap = getNeededBalByProduct();
+        const otherBal = (neededMap[item.id] || 0) - Math.ceil(currentBalEq - 1e-9);
+        const totalNeededAfter = otherBal + Math.ceil(newBalEq - 1e-9);
+        if (totalNeededAfter > item.stock) {
             alert('Maksimal stok tersedia hanya ' + item.stock + ' bal.');
-        } else {
-            item.qty = newQty;
+            return;
+        }
+        item.qty = newQty;
+        renderCart();
+    };
+
+    window.changeUnit = function(index, newUnit) {
+        const item = cart[index];
+        if (!item || item.unit === newUnit) return;
+        const prevUnit = item.unit;
+        const prevQty = item.qty;
+        const nextQty = newUnit === 'kg' ? (prevQty * KG_PER_BAL) : Math.max(1, Math.round(prevQty / KG_PER_BAL));
+
+        item.unit = newUnit;
+        item.qty = nextQty;
+        const neededMap = getNeededBalByProduct();
+        if ((neededMap[item.id] || 0) > item.stock) {
+            item.unit = prevUnit;
+            item.qty = prevQty;
+            alert('Stok tidak mencukupi untuk konversi satuan ini (maksimal ' + item.stock + ' bal).');
         }
         renderCart();
     };
@@ -419,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     function getCartTotal() {
-        return cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+        return cart.reduce((sum, item) => sum + getItemSubtotal(item), 0);
     }
 
     // Pay Now Click Handler
@@ -545,7 +620,7 @@ document.addEventListener('DOMContentLoaded', function() {
         modal.classList.add('active');
 
         try {
-            const response = await fetch('http://localhost:3000/api/generate-qris', {
+            const response = await fetch('/api/generate-qris', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ totalHarga: totalHarga })
@@ -604,7 +679,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         qrisPollingInterval = setInterval(async () => {
             try {
-                const res = await fetch(`http://localhost:3000/api/check-status/${orderId}`);
+                const res = await fetch(`/api/check-status/${orderId}`);
                 if (!res.ok) return;
                 const json = await res.json();
                 if (json.transaction_status === 'settlement' || json.transaction_status === 'capture') {
@@ -699,6 +774,7 @@ document.addEventListener('DOMContentLoaded', function() {
             inputsContainer.innerHTML += `
                 <input type="hidden" name="items[${index}][product_id]" value="${item.id}">
                 <input type="hidden" name="items[${index}][quantity]" value="${item.qty}">
+                <input type="hidden" name="items[${index}][unit]" value="${item.unit || 'bal'}">
             `;
         });
 
@@ -706,6 +782,7 @@ document.addEventListener('DOMContentLoaded', function() {
             inputsContainer.innerHTML += `
                 <input type="hidden" name="product_id" value="${cart[0].id}">
                 <input type="hidden" name="quantity" value="${cart[0].qty}">
+                <input type="hidden" name="unit" value="${cart[0].unit || 'bal'}">
             `;
         }
 
